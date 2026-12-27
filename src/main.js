@@ -1,0 +1,689 @@
+import './styles.css';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { createIcons, User, Compass, Eye, Route, Leaf, Tag, Map, X, Focus, ChevronLeft, ChevronRight, Pause, Play } from 'lucide';
+import {
+  CATEGORY_META,
+  COLLIDERS,
+  LANDMARKS,
+  TOUR_STOPS,
+  getGroundHeight,
+} from './data/campusData.js';
+import { buildCampusEnvironment, createSkyDome } from './scene/environment.js';
+import { buildCampusBuildings } from './scene/buildings.js';
+import { buildCampusDetails } from './scene/details.js';
+import { createCampusAvatar } from './scene/avatar.js';
+import { setupMinimap } from './ui/minimap.js';
+
+const ICON_SET = { User, Compass, Eye, Route, Leaf, Tag, Map, X, Focus, ChevronLeft, ChevronRight, Pause, Play };
+const refreshIcons = () => createIcons({ icons: ICON_SET });
+refreshIcons();
+
+// =========================================================================
+// Core Renderer & Scene
+// =========================================================================
+const canvas = document.getElementById('scene');
+const loadingOverlay = document.getElementById('loading');
+const loadingFill = document.getElementById('loading-fill');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2('#dde6ea', 0.00145);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.35, 1450);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.maxPolarAngle = Math.PI / 2 - 0.04;
+controls.minDistance = 12;
+controls.maxDistance = 420;
+controls.target.set(-10, 6, 4);
+controls.enabled = false;
+
+// =========================================================================
+// Sky Dome & Lighting Presets
+// =========================================================================
+const sky = createSkyDome();
+scene.add(sky.mesh);
+
+const hemiLight = new THREE.HemisphereLight('#dceefb', '#6f8558', 0.9);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight('#fff5e0', 2.2);
+sunLight.position.set(-120, 175, 130);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 20;
+sunLight.shadow.camera.far = 620;
+sunLight.shadow.camera.left = -210;
+sunLight.shadow.camera.right = 210;
+sunLight.shadow.camera.top = 180;
+sunLight.shadow.camera.bottom = -180;
+sunLight.shadow.bias = -0.0005;
+scene.add(sunLight);
+
+const fillLight = new THREE.DirectionalLight('#a4c8e2', 0.48);
+fillLight.position.set(140, 90, -140);
+scene.add(fillLight);
+
+const TIME_PRESETS = {
+  morning: {
+    top: '#74a6cc', mid: '#c9dfeb', horizon: '#f5e7d2', fog: '#e3e5df', fogDensity: 0.002,
+    sunColor: '#ffe9c6', sunIntensity: 1.75, sunPos: [160, 96, 80],
+    hemiSky: '#d4e8f5', hemiGround: '#7f8c74', hemiInt: 0.92, exposure: 1.04,
+    waterDeep: '#1d6e99', waterShallow: '#48b1d6', emissive: 0.06, isNight: false,
+  },
+  afternoon: {
+    top: '#4282b8', mid: '#9ec6e2', horizon: '#ebe4d6', fog: '#dce6ec', fogDensity: 0.00142,
+    sunColor: '#fff5df', sunIntensity: 2.25, sunPos: [-120, 172, 130],
+    hemiSky: '#dceefb', hemiGround: '#6f8558', hemiInt: 0.9, exposure: 1.06,
+    waterDeep: '#0e79b2', waterShallow: '#35b4e2', emissive: 0.05, isNight: false,
+  },
+  sunset: {
+    top: '#3e5380', mid: '#c27b69', horizon: '#f6b97d', fog: '#dfaf90', fogDensity: 0.0018,
+    sunColor: '#ffaf6b', sunIntensity: 2.35, sunPos: [-220, 62, 120],
+    hemiSky: '#f4bfa0', hemiGround: '#544a4c', hemiInt: 0.72, exposure: 1.02,
+    waterDeep: '#1d4666', waterShallow: '#d98f6d', emissive: 0.58, isNight: false,
+  },
+  night: {
+    top: '#0c1424', mid: '#192942', horizon: '#283d57', fog: '#142030', fogDensity: 0.0019,
+    sunColor: '#90b4e0', sunIntensity: 0.65, sunPos: [120, 140, 110],
+    hemiSky: '#3b5880', hemiGround: '#1a242c', hemiInt: 0.48, exposure: 1.08,
+    waterDeep: '#0a3352', waterShallow: '#1b648f', emissive: 1.15, isNight: true,
+  },
+};
+
+loadingFill.style.width = '40%';
+const env = buildCampusEnvironment(scene);
+loadingFill.style.width = '68%';
+const buildings = buildCampusBuildings(scene);
+loadingFill.style.width = '84%';
+const details = buildCampusDetails(scene);
+const avatar = createCampusAvatar(scene);
+loadingFill.style.width = '100%';
+setTimeout(() => loadingOverlay.classList.add('done'), 260);
+
+// =========================================================================
+// App State
+// =========================================================================
+let mode = 'avatar'; // 'avatar' | 'orbit' | 'fpv' | 'tour'
+let currentTime = 'afternoon';
+let isAutumn = true;
+let showLabels = true;
+let selectedId = null;
+
+// Controllable student character state (starts on West Entrance Plaza facing 鼎堂-图书馆!)
+const player = {
+  pos: new THREE.Vector3(-20, 0.08, 79),
+  velY: 0,
+  isGrounded: true,
+  yaw: Math.PI, // avatar model faces local +Z; Math.PI faces -Z (toward 鼎堂图书馆!)
+  camYaw: 0, // camera behind avatar looking toward -Z
+  camPitch: 0.28,
+  camDist: 16.5,
+  fpvPitch: -0.02,
+  keys: new Set(),
+  touchDirs: new Set(),
+  dragging: false,
+  lastX: 0,
+  lastY: 0,
+};
+avatar.root.position.copy(player.pos);
+avatar.root.rotation.y = player.yaw;
+
+// Smooth camera fly tween (orbit/tour modes)
+let tween = null;
+const flyTo = (pos, target, duration = 1.2) => {
+  tween = {
+    startPos: camera.position.clone(),
+    endPos: new THREE.Vector3(pos.x, pos.y, pos.z),
+    startTarget: controls.target.clone(),
+    endTarget: new THREE.Vector3(target.x, target.y, target.z),
+    elapsed: 0,
+    duration,
+  };
+};
+
+// Apply atmosphere preset
+const applyTimePreset = (key) => {
+  const p = TIME_PRESETS[key];
+  if (!p) return;
+  currentTime = key;
+  document.body.classList.toggle('theme-night', p.isNight);
+
+  sky.material.uniforms.topColor.value.set(p.top);
+  sky.material.uniforms.midColor.value.set(p.mid);
+  sky.material.uniforms.horizonColor.value.set(p.horizon);
+  sky.material.uniforms.sunColor.value.set(p.sunColor);
+  sky.material.uniforms.sunDir.value.set(...p.sunPos).normalize();
+  scene.fog.color.set(p.fog);
+  scene.fog.density = p.fogDensity;
+
+  sunLight.color.set(p.sunColor);
+  sunLight.intensity = p.sunIntensity;
+  sunLight.position.set(...p.sunPos);
+  hemiLight.color.set(p.hemiSky);
+  hemiLight.groundColor.set(p.hemiGround);
+  hemiLight.intensity = p.hemiInt;
+  renderer.toneMappingExposure = p.exposure;
+
+  env.waterMaterials.forEach((wm, idx) => {
+    // idx 0 = ecological olive-jade wetland pond, idx 1 = open sky-blue lake
+    if (idx === 0 && !p.isNight && key === 'afternoon') {
+      wm.uniforms.uDeep.value.set('#4c6f60');
+      wm.uniforms.uShallow.value.set('#7ca18e');
+    } else {
+      wm.uniforms.uDeep.value.set(p.waterDeep);
+      wm.uniforms.uShallow.value.set(p.waterShallow);
+    }
+    wm.uniforms.uSunColor.value.set(p.sunColor);
+    wm.uniforms.uSunDir.value.set(...p.sunPos).normalize();
+  });
+  buildings.nightMaterials.forEach((m) => {
+    m.emissiveIntensity = p.emissive;
+  });
+  document.querySelectorAll('.chip-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.time === key);
+  });
+};
+applyTimePreset('afternoon');
+
+// =========================================================================
+// Official 1-23 Building Drawer & Info Card
+// =========================================================================
+const drawer = document.getElementById('landmark-drawer');
+const drawerList = document.getElementById('drawer-list');
+const infoCard = document.getElementById('info-card');
+const infoTag = document.getElementById('info-tag');
+const infoTitle = document.getElementById('info-title');
+const infoDesc = document.getElementById('info-desc');
+const proxToast = document.getElementById('proximity-toast');
+const proxBadge = document.getElementById('prox-badge');
+const proxName = document.getElementById('prox-name');
+let nearLandmarkId = null;
+
+const buildDrawer = () => {
+  const groups = {};
+  LANDMARKS.forEach((lm) => {
+    if (!groups[lm.category]) groups[lm.category] = [];
+    groups[lm.category].push(lm);
+  });
+  drawerList.innerHTML = '';
+  Object.entries(CATEGORY_META).forEach(([catKey, meta]) => {
+    const items = groups[catKey] || [];
+    if (!items.length) return;
+    const h = document.createElement('div');
+    h.className = 'drawer-group-title';
+    h.textContent = meta.label;
+    drawerList.appendChild(h);
+
+    items.forEach((lm) => {
+      const btn = document.createElement('button');
+      btn.className = 'landmark-item';
+      btn.innerHTML = `
+        <span class="landmark-num" style="background:${meta.color}">${lm.num}</span>
+        <span class="landmark-item-text">
+          <span class="landmark-item-name">${lm.name}</span>
+          <span class="landmark-item-sub">${lm.short}</span>
+        </span>
+      `;
+      btn.addEventListener('click', () => {
+        selectLandmark(lm.id, true);
+        if (window.innerWidth <= 960) drawer.classList.remove('open');
+      });
+      drawerList.appendChild(btn);
+    });
+  });
+};
+buildDrawer();
+
+function teleportPlayer(x, z, yaw = Math.PI) {
+  player.pos.set(x, getGroundHeight(x, z), z);
+  player.velY = 0;
+  player.isGrounded = true;
+  player.yaw = yaw;
+  player.camYaw = yaw - Math.PI;
+  avatar.root.position.copy(player.pos);
+  avatar.root.rotation.y = player.yaw;
+}
+
+function selectLandmark(id, moveView = true) {
+  const lm = LANDMARKS.find((l) => l.id === id);
+  if (!lm) return;
+  selectedId = id;
+  infoTag.textContent = `${lm.num} · ${CATEGORY_META[lm.category].label}`;
+  infoTitle.textContent = lm.name;
+  infoDesc.textContent = lm.desc;
+  infoCard.classList.remove('hidden');
+
+  if (moveView) {
+    if (mode === 'avatar' || mode === 'fpv') {
+      teleportPlayer(lm.spawn.x, lm.spawn.z, lm.spawn.yaw + Math.PI);
+    } else {
+      if (mode === 'tour') setMode('orbit');
+      flyTo(
+        { x: lm.x + lm.camOffset.x, y: lm.camOffset.y, z: lm.z + lm.camOffset.z },
+        { x: lm.x, y: 6, z: lm.z },
+        1.15
+      );
+    }
+  }
+}
+
+document.getElementById('btn-close-info').addEventListener('click', () => {
+  infoCard.classList.add('hidden');
+  selectedId = null;
+});
+document.getElementById('btn-info-walk').addEventListener('click', () => {
+  const lm = LANDMARKS.find((l) => l.id === selectedId);
+  if (!lm) return;
+  teleportPlayer(lm.spawn.x, lm.spawn.z, lm.spawn.yaw + Math.PI);
+  setMode('avatar');
+});
+document.getElementById('btn-info-focus').addEventListener('click', () => {
+  const lm = LANDMARKS.find((l) => l.id === selectedId);
+  if (!lm) return;
+  setMode('orbit');
+  flyTo(
+    { x: lm.x + lm.camOffset.x, y: lm.camOffset.y, z: lm.z + lm.camOffset.z },
+    { x: lm.x, y: 6, z: lm.z },
+    1.1
+  );
+});
+document.getElementById('prox-open').addEventListener('click', () => {
+  if (nearLandmarkId) selectLandmark(nearLandmarkId, false);
+});
+
+// =========================================================================
+// Numbered 3D Projected Floating Labels (matching official blue circles!)
+// =========================================================================
+const labelsLayer = document.getElementById('labels-layer');
+const labelEls = LANDMARKS.map((lm) => {
+  const el = document.createElement('div');
+  el.className = `map-label${lm.major ? ' major' : ''}`;
+  el.innerHTML = `<span class="lbl-num">${lm.num}</span><span>${lm.name}</span>`;
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    selectLandmark(lm.id, true);
+  });
+  labelsLayer.appendChild(el);
+  return { lm, el, pos: new THREE.Vector3(lm.x, lm.labelY, lm.z) };
+});
+
+const tempVec = new THREE.Vector3();
+const updateLabels = () => {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  labelEls.forEach(({ lm, el, pos }) => {
+    if (!showLabels) {
+      el.style.opacity = '0';
+      el.style.pointerEvents = 'none';
+      return;
+    }
+    const dist = camera.position.distanceTo(pos);
+    const maxDist = lm.major ? 320 : 185;
+    if (dist > maxDist || dist < 7) {
+      el.style.opacity = '0';
+      el.style.pointerEvents = 'none';
+      return;
+    }
+    tempVec.copy(pos).project(camera);
+    if (tempVec.z > 1 || tempVec.z < -1) {
+      el.style.opacity = '0';
+      el.style.pointerEvents = 'none';
+      return;
+    }
+    const sx = (tempVec.x * 0.5 + 0.5) * vw;
+    const sy = (-tempVec.y * 0.5 + 0.5) * vh;
+    if (sx < -40 || sx > vw + 40 || sy < -30 || sy > vh + 30) {
+      el.style.opacity = '0';
+      el.style.pointerEvents = 'none';
+      return;
+    }
+    el.style.left = `${sx}px`;
+    el.style.top = `${sy}px`;
+    const fade = THREE.MathUtils.clamp((maxDist - dist) / 40, 0, 1);
+    el.style.opacity = String(fade);
+    el.style.pointerEvents = fade > 0.25 ? 'auto' : 'none';
+  });
+};
+
+// =========================================================================
+// Collision & Input Handling
+// =========================================================================
+const isBlocked = (x, z) => {
+  const pad = 1.0;
+  if (x < -160 || x > 148 || z < -105 || z > 94) return true;
+  for (const c of COLLIDERS) {
+    if (x > c.minX - pad && x < c.maxX + pad && z > c.minZ - pad && z < c.maxZ + pad) return true;
+  }
+  return false;
+};
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (mode === 'avatar' || mode === 'fpv') {
+    player.dragging = true;
+    player.lastX = e.clientX;
+    player.lastY = e.clientY;
+  }
+});
+window.addEventListener('pointermove', (e) => {
+  if ((mode === 'avatar' || mode === 'fpv') && player.dragging) {
+    const dx = e.clientX - player.lastX;
+    const dy = e.clientY - player.lastY;
+    player.lastX = e.clientX;
+    player.lastY = e.clientY;
+    player.camYaw -= dx * 0.0052;
+    if (mode === 'avatar') {
+      player.camPitch = THREE.MathUtils.clamp(player.camPitch + dy * 0.0042, 0.06, 1.05);
+    } else {
+      player.fpvPitch = THREE.MathUtils.clamp(player.fpvPitch - dy * 0.0042, -0.58, 0.62);
+    }
+  }
+});
+window.addEventListener('pointerup', () => {
+  player.dragging = false;
+});
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    if (mode === 'avatar') {
+      player.camDist = THREE.MathUtils.clamp(player.camDist + e.deltaY * 0.015, 6.5, 48);
+    }
+  },
+  { passive: true }
+);
+
+const triggerJump = () => {
+  if ((mode === 'avatar' || mode === 'fpv') && player.isGrounded) {
+    player.velY = 8.4;
+    player.isGrounded = false;
+  }
+};
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' && (mode === 'avatar' || mode === 'fpv')) {
+    e.preventDefault();
+    triggerJump();
+  }
+  player.keys.add(e.code);
+});
+window.addEventListener('keyup', (e) => {
+  player.keys.delete(e.code);
+});
+
+document.querySelectorAll('.dpad button').forEach((btn) => {
+  const dir = btn.dataset.dir;
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); player.touchDirs.add(dir); });
+  const clr = () => player.touchDirs.delete(dir);
+  btn.addEventListener('pointerup', clr);
+  btn.addEventListener('pointercancel', clr);
+  btn.addEventListener('pointerleave', clr);
+});
+document.getElementById('btn-mobile-jump').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  triggerJump();
+});
+
+// =========================================================================
+// Guided Tour Controls
+// =========================================================================
+const tourBar = document.getElementById('tour-bar');
+const tourStepEl = document.getElementById('tour-step');
+const tourTitleEl = document.getElementById('tour-title');
+const tourPlayBtn = document.getElementById('btn-tour-play');
+let tourIdx = 0;
+let tourPlaying = true;
+let tourTimer = 0;
+
+function goToTourStop(idx) {
+  tourIdx = (idx + TOUR_STOPS.length) % TOUR_STOPS.length;
+  tourTimer = 0;
+  const stop = TOUR_STOPS[tourIdx];
+  const lm = LANDMARKS.find((l) => l.id === stop.id);
+  tourStepEl.textContent = `${tourIdx + 1} / ${TOUR_STOPS.length}`;
+  tourTitleEl.textContent = lm ? `${lm.num} · ${lm.name}` : '';
+  if (lm) selectLandmark(lm.id, false);
+  flyTo({ x: stop.pos[0], y: stop.pos[1], z: stop.pos[2] }, { x: stop.target[0], y: stop.target[1], z: stop.target[2] }, 1.8);
+}
+
+const updateTourIcon = () => {
+  tourPlayBtn.innerHTML = `<span class="icon-slot" data-icon="${tourPlaying ? 'pause' : 'play'}"></span>`;
+  refreshIcons();
+};
+document.getElementById('btn-tour-prev').addEventListener('click', () => goToTourStop(tourIdx - 1));
+document.getElementById('btn-tour-next').addEventListener('click', () => goToTourStop(tourIdx + 1));
+document.getElementById('btn-tour-play').addEventListener('click', () => { tourPlaying = !tourPlaying; updateTourIcon(); });
+document.getElementById('btn-tour-exit').addEventListener('click', () => setMode('avatar'));
+
+// =========================================================================
+// Mode Switching & Top-right Controls
+// =========================================================================
+const walkHud = document.getElementById('walk-hud');
+const orbitHint = document.getElementById('orbit-hint');
+
+function setMode(next) {
+  mode = next;
+  document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+  controls.enabled = mode === 'orbit' || mode === 'tour';
+  walkHud.classList.toggle('hidden', !(mode === 'avatar' || mode === 'fpv'));
+  orbitHint.classList.toggle('hidden', mode !== 'orbit');
+  tourBar.classList.toggle('hidden', mode !== 'tour');
+  avatar.setVisible(mode !== 'fpv');
+
+  if (mode === 'orbit') {
+    tween = null;
+    proxToast.classList.add('hidden');
+    // Signature Photo 2 drone axis: sweeping right over 北入口 → Central Wetland Garden → 鼎堂-图书馆 → 风华苑 → Mount Emei!
+    flyTo({ x: -232, y: 66, z: 6 }, { x: -24, y: 6, z: 6 }, 1.1);
+  } else if (mode === 'tour') {
+    tourPlaying = true;
+    updateTourIcon();
+    goToTourStop(tourIdx);
+  }
+}
+
+document.getElementById('btn-mode-avatar').addEventListener('click', () => setMode('avatar'));
+document.getElementById('btn-mode-orbit').addEventListener('click', () => setMode('orbit'));
+document.getElementById('btn-mode-fpv').addEventListener('click', () => setMode('fpv'));
+document.getElementById('btn-mode-tour').addEventListener('click', () => setMode('tour'));
+
+document.querySelectorAll('.chip-btn').forEach((btn) => {
+  btn.addEventListener('click', () => applyTimePreset(btn.dataset.time));
+});
+
+const outfitDot = document.getElementById('outfit-dot');
+document.getElementById('btn-outfit').addEventListener('click', () => {
+  const o = avatar.cycleOutfit();
+  outfitDot.style.background = o.dot;
+});
+
+const seasonBtn = document.getElementById('btn-season');
+const seasonLabel = document.getElementById('season-label');
+seasonBtn.addEventListener('click', () => {
+  isAutumn = !isAutumn;
+  details.setSeason(isAutumn);
+  seasonLabel.textContent = isAutumn ? '金秋' : '盛夏';
+  seasonBtn.classList.toggle('active', isAutumn);
+});
+
+const labelsBtn = document.getElementById('btn-labels');
+labelsBtn.addEventListener('click', () => {
+  showLabels = !showLabels;
+  labelsBtn.classList.toggle('active', showLabels);
+});
+
+document.getElementById('btn-drawer').addEventListener('click', () => drawer.classList.toggle('open'));
+document.getElementById('btn-close-drawer').addEventListener('click', () => drawer.classList.remove('open'));
+
+// Raycast click-to-inspect buildings (works in Orbit and Avatar modes!)
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let downX = 0;
+let downY = 0;
+canvas.addEventListener('pointerdown', (e) => { downX = e.clientX; downY = e.clientY; });
+canvas.addEventListener('pointerup', (e) => {
+  if (mode === 'fpv') return;
+  if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hit = raycaster.intersectObjects(buildings.buildingsGroup.children, true).find((h) => h.object.userData?.landmarkId);
+  if (hit) selectLandmark(hit.object.userData.landmarkId, mode === 'orbit');
+});
+
+controls.addEventListener('start', () => { if (mode === 'orbit') tween = null; });
+
+// Interactive Official-Board Minimap
+const minimap = setupMinimap(document.getElementById('minimap'), (wx, wz) => {
+  if (isBlocked(wx, wz)) {
+    teleportPlayer(wx, Math.min(84, wz + 14), Math.PI);
+  } else {
+    teleportPlayer(wx, wz, player.yaw);
+  }
+  if (mode === 'orbit') setMode('avatar');
+});
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// =========================================================================
+// Main Animation Loop
+// =========================================================================
+const clock = new THREE.Clock();
+const camTargetVec = new THREE.Vector3();
+const desiredCamPos = new THREE.Vector3();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.elapsedTime;
+
+  env.waterMaterials.forEach((wm) => { wm.uniforms.uTime.value = elapsed; });
+  details.update(elapsed, dt, { isAutumn, isNight: TIME_PRESETS[currentTime].isNight });
+
+  if (mode === 'avatar' || mode === 'fpv') {
+    const moveFwd =
+      (player.keys.has('KeyW') || player.keys.has('ArrowUp') || player.touchDirs.has('forward') ? 1 : 0) -
+      (player.keys.has('KeyS') || player.keys.has('ArrowDown') || player.touchDirs.has('back') ? 1 : 0);
+    const moveSide =
+      (player.keys.has('KeyD') || player.keys.has('ArrowRight') || player.touchDirs.has('right') ? 1 : 0) -
+      (player.keys.has('KeyA') || player.keys.has('ArrowLeft') || player.touchDirs.has('left') ? 1 : 0);
+
+    const isRun = player.keys.has('ShiftLeft') || player.keys.has('ShiftRight');
+    const maxSpeed = isRun ? 18.5 : 10.5;
+    let speedRatio = 0;
+
+    if (moveFwd !== 0 || moveSide !== 0) {
+      // Camera-relative movement direction
+      const fwdX = -Math.sin(player.camYaw);
+      const fwdZ = -Math.cos(player.camYaw);
+      const rightX = Math.cos(player.camYaw);
+      const rightZ = -Math.sin(player.camYaw);
+      let dx = fwdX * moveFwd + rightX * moveSide;
+      let dz = fwdZ * moveFwd + rightZ * moveSide;
+      const len = Math.hypot(dx, dz) || 1;
+      dx /= len;
+      dz /= len;
+
+      const stepX = dx * maxSpeed * dt;
+      const stepZ = dz * maxSpeed * dt;
+      if (!isBlocked(player.pos.x + stepX, player.pos.z)) player.pos.x += stepX;
+      if (!isBlocked(player.pos.x, player.pos.z + stepZ)) player.pos.z += stepZ;
+
+      // Smoothly turn avatar to face movement direction!
+      const targetYaw = Math.atan2(dx, dz);
+      let diff = targetYaw - player.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      player.yaw += diff * Math.min(1, dt * 12);
+      speedRatio = isRun ? 1.75 : 1.0;
+    }
+
+    // Jump gravity & ground/bridge clamping
+    const groundY = getGroundHeight(player.pos.x, player.pos.z);
+    if (!player.isGrounded) {
+      player.velY -= 22.0 * dt;
+      player.pos.y += player.velY * dt;
+      if (player.pos.y <= groundY) {
+        player.pos.y = groundY;
+        player.velY = 0;
+        player.isGrounded = true;
+      }
+    } else {
+      player.pos.y = THREE.MathUtils.lerp(player.pos.y, groundY, Math.min(1, dt * 14));
+    }
+
+    avatar.root.position.copy(player.pos);
+    avatar.root.rotation.y = player.yaw;
+    avatar.updateAnim(dt, elapsed, { speedRatio, isAirborne: !player.isGrounded });
+
+    if (mode === 'avatar') {
+      // Smooth third-person follow camera!
+      camTargetVec.set(player.pos.x, player.pos.y + 2.5, player.pos.z);
+      desiredCamPos.set(
+        camTargetVec.x + Math.sin(player.camYaw) * Math.cos(player.camPitch) * player.camDist,
+        Math.max(groundY + 1.2, camTargetVec.y + Math.sin(player.camPitch) * player.camDist),
+        camTargetVec.z + Math.cos(player.camYaw) * Math.cos(player.camPitch) * player.camDist
+      );
+      camera.position.lerp(desiredCamPos, Math.min(1, dt * 9));
+      camera.lookAt(camTargetVec);
+    } else {
+      // Eye-level first-person view
+      camera.position.set(player.pos.x, player.pos.y + 2.0, player.pos.z);
+      camera.quaternion.setFromEuler(new THREE.Euler(player.fpvPitch, player.camYaw, 0, 'YXZ'));
+    }
+
+    // Proximity landmark detection toast
+    let closest = null;
+    let bestD = 26;
+    for (const lm of LANDMARKS) {
+      const d = Math.hypot(player.pos.x - lm.x, player.pos.z - lm.z);
+      if (d < bestD) {
+        bestD = d;
+        closest = lm;
+      }
+    }
+    if (closest) {
+      nearLandmarkId = closest.id;
+      proxBadge.textContent = closest.num;
+      proxName.textContent = closest.name;
+      proxToast.classList.remove('hidden');
+    } else {
+      nearLandmarkId = null;
+      proxToast.classList.add('hidden');
+    }
+  } else {
+    if (tween) {
+      tween.elapsed += dt;
+      const t = Math.min(1, tween.elapsed / tween.duration);
+      const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      camera.position.lerpVectors(tween.startPos, tween.endPos, ease);
+      controls.target.lerpVectors(tween.startTarget, tween.endTarget, ease);
+      if (t >= 1) tween = null;
+    }
+    if (mode === 'tour' && tourPlaying) {
+      tourTimer += dt;
+      if (tourTimer >= TOUR_STOPS[tourIdx].duration) goToTourStop(tourIdx + 1);
+    }
+    controls.update();
+    avatar.updateAnim(dt, elapsed, { speedRatio: 0, isAirborne: false });
+  }
+
+  updateLabels();
+  minimap.draw(player.pos, player.yaw, TIME_PRESETS[currentTime].isNight);
+  renderer.render(scene, camera);
+}
+
+animate();

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>乐山师范学院苏稽校区 · 3D实景小人漫游</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene"></canvas>
+
+      <!-- Subtle loading splash -->
+      <div id="loading" class="loading-overlay">
+        <div class="loading-card">
+          <div class="loading-emblem">乐</div>
+          <div class="loading-title">乐山师范学院 · 苏稽校区</div>
+          <div class="loading-sub">按最新校园总览图精雕实景与漫游角色…</div>
+          <div class="loading-bar"><div class="loading-fill" id="loading-fill"></div></div>
+        </div>
+      </div>
+
+      <!-- Top-left Brand Title Badge -->
+      <header class="brand-badge">
+        <div class="brand-crest">师</div>
+        <div class="brand-text">
+          <h1>乐山师范学院 · 苏稽校区</h1>
+          <p>实景布局 · 1—23号楼宇 · 角色漫游</p>
+        </div>
+      </header>
+
+      <!-- Top-center Mode Switcher -->
+      <nav class="mode-bar" aria-label="漫游模式">
+        <button class="mode-btn active" data-mode="avatar" id="btn-mode-avatar" title="操控可爱小人在校园自由逛校 (WASD / 方向键 + 空格跳)">
+          <span class="icon-slot" data-icon="user"></span>
+          <span>小人逛校</span>
+        </button>
+        <button class="mode-btn" data-mode="orbit" id="btn-mode-orbit" title="自由鸟瞰旋转缩放">
+          <span class="icon-slot" data-icon="compass"></span>
+          <span>鸟瞰视角</span>
+        </button>
+        <button class="mode-btn" data-mode="fpv" id="btn-mode-fpv" title="第一人称沉浸视角">
+          <span class="icon-slot" data-icon="eye"></span>
+          <span>第一人称</span>
+        </button>
+        <button class="mode-btn" data-mode="tour" id="btn-mode-tour" title="自动巡游校园核心地标">
+          <span class="icon-slot" data-icon="route"></span>
+          <span>自动导览</span>
+        </button>
+      </nav>
+
+      <!-- Top-right Atmosphere & Utility Controls -->
+      <div class="top-right-controls">
+        <div class="pill-group" role="group" aria-label="时间氛围">
+          <button class="chip-btn" data-time="morning" title="清晨薄雾">晨</button>
+          <button class="chip-btn active" data-time="afternoon" title="晴日午后">昼</button>
+          <button class="chip-btn" data-time="sunset" title="金秋夕阳">暮</button>
+          <button class="chip-btn" data-time="night" title="星夜校园">夜</button>
+        </div>
+        <button class="icon-pill" id="btn-outfit" title="切换小人穿搭颜色">
+          <span class="outfit-dot" id="outfit-dot"></span>
+          <span>换装</span>
+        </button>
+        <button class="icon-pill active" id="btn-season" title="切换季节（金秋银杏 / 盛夏翠绿）">
+          <span class="icon-slot" data-icon="leaf"></span>
+          <span id="season-label">金秋</span>
+        </button>
+        <button class="icon-pill active" id="btn-labels" title="显示/隐藏建筑编号与名称">
+          <span class="icon-slot" data-icon="tag"></span>
+        </button>
+        <button class="icon-pill" id="btn-drawer" title="打开/收起23处楼宇索引">
+          <span class="icon-slot" data-icon="map"></span>
+          <span>索引</span>
+        </button>
+      </div>
+
+      <!-- Right Collapsible Landmark Drawer -->
+      <aside class="landmark-drawer" id="landmark-drawer" aria-label="校园总览图索引">
+        <div class="drawer-header">
+          <div>
+            <h2>校园总览图索引</h2>
+            <p class="drawer-sub">1—23号实景楼宇 · 点击即达</p>
+          </div>
+          <button class="close-btn" id="btn-close-drawer" aria-label="收起导航">
+            <span class="icon-slot" data-icon="x"></span>
+          </button>
+        </div>
+        <div class="drawer-list" id="drawer-list"></div>
+        <div class="drawer-footer">
+          说明：布局与编号依据校内《校园总览图》及实景沙盘、航拍照片 1:1 比例复原，涵盖北入口、西入口及 1—23 号全部建筑与运动/水域组团。
+        </div>
+      </aside>
+
+      <!-- Selected / Nearby Building Info Card -->
+      <section class="info-card hidden" id="info-card" aria-live="polite">
+        <div class="info-card-top">
+          <div>
+            <span class="info-tag" id="info-tag">核心地标</span>
+            <h3 id="info-title">10 鼎堂-图书馆</h3>
+          </div>
+          <button class="close-btn" id="btn-close-info" aria-label="关闭介绍">
+            <span class="icon-slot" data-icon="x"></span>
+          </button>
+        </div>
+        <p id="info-desc" class="info-desc"></p>
+        <div class="info-actions">
+          <button class="action-btn primary" id="btn-info-walk">
+            <span class="icon-slot" data-icon="user"></span>
+            <span>小人传送至此</span>
+          </button>
+          <button class="action-btn" id="btn-info-focus">
+            <span class="icon-slot" data-icon="focus"></span>
+            <span>鸟瞰欣赏</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Proximity Toast Banner (when character walks near a building!) -->
+      <div class="proximity-toast hidden" id="proximity-toast">
+        <span class="prox-badge" id="prox-badge">10</span>
+        <span id="prox-name">鼎堂-图书馆</span>
+        <button id="prox-open">查看</button>
+      </div>
+
+      <!-- Guided Tour Controls Bar -->
+      <div class="tour-bar hidden" id="tour-bar">
+        <button class="tour-btn" id="btn-tour-prev" title="上一站">
+          <span class="icon-slot" data-icon="chevron-left"></span>
+        </button>
+        <div class="tour-progress">
+          <div class="tour-step" id="tour-step">1 / 10</div>
+          <div class="tour-title" id="tour-title">西入口广场</div>
+        </div>
+        <button class="tour-btn primary" id="btn-tour-play" title="暂停/继续">
+          <span class="icon-slot" data-icon="pause"></span>
+        </button>
+        <button class="tour-btn" id="btn-tour-next" title="下一站">
+          <span class="icon-slot" data-icon="chevron-right"></span>
+        </button>
+        <button class="tour-btn" id="btn-tour-exit" title="退出导览">
+          <span class="icon-slot" data-icon="x"></span>
+        </button>
+      </div>
+
+      <!-- Character / Walk HUD -->
+      <div class="walk-hud" id="walk-hud">
+        <div class="walk-hint">
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动小人</span>
+          <span><kbd>Shift</kbd> 跑动</span>
+          <span><kbd>Space</kbd> 跳跃</span>
+          <span>拖拽转视角 · 滚轮拉近</span>
+        </div>
+        <div class="walk-controls-mobile">
+          <div class="dpad">
+            <button data-dir="forward" aria-label="前进">▲</button>
+            <div class="dpad-mid">
+              <button data-dir="left" aria-label="左移">◀</button>
+              <button data-dir="back" aria-label="后退">▼</button>
+              <button data-dir="right" aria-label="右移">▶</button>
+            </div>
+          </div>
+          <button class="jump-btn" id="btn-mobile-jump">跳</button>
+        </div>
+      </div>
+
+      <!-- Bottom-right Interactive Minimap (Matches official board map!) -->
+      <div class="minimap-wrap" id="minimap-wrap" title="点击平面图快速传送小人">
+        <canvas id="minimap" width="212" height="148"></canvas>
+        <div class="minimap-label">校园总览图 · 点击传送小人</div>
+      </div>
+
+      <!-- 3D Projected Floating Labels Container -->
+      <div id="labels-layer" class="labels-layer"></div>
+
+      <!-- Orbit Helper Hint -->
+      <div class="orbit-hint hidden" id="orbit-hint">
+        左键旋转 · 右键平移 · 滚轮缩放 · 点击建筑查看详情
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
