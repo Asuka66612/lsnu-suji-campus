@@ -4,6 +4,25 @@
 
 在线试玩：<https://asuka66612.github.io/lsnu-suji-campus/>
 
+## Blender 渲染图
+
+通过 Blender MCP 实时连接到 Blender 5.3，在真实 Blender 场景中布光、搭景并用 Cycles（OptiX GPU）渲染：
+
+| 主视觉（含镜面水池反射） | 正立面（对称倒影） |
+| --- | --- |
+| ![图书馆主视觉](renders/library_hero.png) | ![图书馆正立面](renders/library_front.png) |
+
+| 三分之二侧视 | 立面细节 |
+| --- | --- |
+| ![图书馆侧视](renders/library_threequarter.png) | ![图书馆立面细节](renders/library_detail.png) |
+
+![黄昏氛围版](renders/library_dusk.png)
+
+- 全部渲染为 1920×1080 PNG，放在 `renders/` 下
+- 可编辑工程：[`renders/library_studio.blend`](renders/library_studio.blend)（白天）与 [`renders/library_studio_dusk.blend`](renders/library_studio_dusk.blend)（黄昏）
+- 搭景脚本：`tools/blender/mcp_studio_scene.py`、`tools/blender/mcp_studio_dusk.py`（在已连接 MCP 的 Blender 中执行）
+- 搭景由近景水池、石铺广场、银杏树阵、草坪绿篱与远景山体构成；它们只用于渲染展示，不影响网页里的校园场景
+
 ## 已有玩法
 
 - 小人逛校：`WASD` / 方向键移动，`Shift` 跑动，`Space` 跳跃，拖拽转视角，滚轮拉近
