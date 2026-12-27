@@ -2,6 +2,8 @@
 
 基于 Three.js 的校园 3D 互动网页初稿：参考校园总览图和实景照片，用程序化建模做了一次**风格化还原**（非测绘级 1:1 复原）。
 
+在线试玩：<https://asuka66612.github.io/lsnu-suji-campus/>
+
 ## 已有玩法
 
 - 小人逛校：`WASD` / 方向键移动，`Shift` 跑动，`Space` 跳跃，拖拽转视角，滚轮拉近
@@ -17,6 +19,8 @@ npm run dev       # http://127.0.0.1:4173/
 npm run build     # 输出到 dist/
 npm run preview   # 预览构建产物
 ```
+
+推送到 `main` 分支后，GitHub Actions 会自动构建并部署到 GitHub Pages（见 `.github/workflows/deploy.yml`）。
 
 ## 目录
 
