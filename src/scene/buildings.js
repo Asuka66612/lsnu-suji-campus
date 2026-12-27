@@ -150,7 +150,7 @@ export function buildCampusBuildings(scene) {
   // WEST ENTRANCE (Main Ceremonial Gate facing 西入口广场!)
   // =========================================================================
   const westGate = new THREE.Group();
-  westGate.position.set(-20, 0, 90);
+  westGate.position.set(-20, 0, 98);
   [-15, 15].forEach((tx) => {
     const tower = new THREE.Mesh(new THREE.BoxGeometry(5.6, 8.8, 5.2), whiteWallMat);
     tower.position.set(tx, 4.4, 0);
@@ -556,5 +556,5 @@ export function buildCampusBuildings(scene) {
   group.add(stadium);
 
   scene.add(group);
-  return { buildingsGroup: group, nightMaterials };
+  return { buildingsGroup: group, nightMaterials, proceduralLibrary: lib };
 }

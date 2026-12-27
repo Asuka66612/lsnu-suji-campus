@@ -21,13 +21,13 @@ export const LANDMARKS = [
     name: '鼎堂-图书馆',
     category: 'landmark',
     major: true,
-    short: '中轴核心 · 三面环水 · 采光天窗大屋顶',
+    short: '悬浮挑檐 · 四层水平叠板 · 中央通高玻璃中庭',
     x: -20,
     z: 14,
-    labelY: 25,
-    camOffset: { x: 4, y: 34, z: 54 },
+    labelY: 22.3,
+    camOffset: { x: 17, y: 22, z: 58 },
     spawn: { x: -20, z: 42, yaw: 0 },
-    desc: '苏稽校区绝对视觉核心，正对西入口银杏水景广场，三面被碧蓝中央景观湖环抱。深蓝灰四坡大屋顶嵌有中央玻璃采光天窗，南北东三向由白色景观桥连通各组团。',
+    desc: '苏稽校区中轴核心，正对西入口银杏水景广场，三面被中央景观湖环抱。主立面以四层逐级外挑的银白水平叠板环抱中央通高玻璃中庭，顶部是一顶大跨度悬浮挑檐；底层通高玻璃大堂配白色柱廊，宽阔台阶与两侧绿化台地共同构成入口。',
   },
   {
     id: 'west-entrance',
@@ -403,7 +403,7 @@ export const COLLIDERS = [
   // 体育馆
   { minX: 3, maxX: 65, minZ: 39, maxZ: 77 },
   // 鼎堂-图书馆
-  { minX: -38, maxX: -2, minZ: -3, maxZ: 31 },
+  { minX: -44.5, maxX: 4.5, minZ: -5.3, maxZ: 36.2 },
   // 梅庄
   { minX: -67, maxX: -53, minZ: -44, maxZ: -32 },
   // 禾丰园

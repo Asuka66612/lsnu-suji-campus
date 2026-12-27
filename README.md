@@ -29,6 +29,8 @@ npm run preview   # 预览构建产物
 - `src/data/campusData.js` — 23 处楼宇 / 出入口、导览站点、碰撞体
 - `src/scene/` — 建筑、环境、细节、角色与贴图
 - `src/ui/minimap.js` — 小地图
+- `src/assets/library.glb` — 用 Blender 依据实拍图重建的「鼎堂-图书馆」精模
+- `tools/blender/build_library.py` — 生成图书馆 GLB 的 Blender 脚本
 
 ## 说明
 

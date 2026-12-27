@@ -1,6 +1,7 @@
 import './styles.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createIcons, User, Compass, Eye, Route, Leaf, Tag, Map, X, Focus, ChevronLeft, ChevronRight, Pause, Play } from 'lucide';
 import {
   CATEGORY_META,
@@ -14,6 +15,7 @@ import { buildCampusBuildings } from './scene/buildings.js';
 import { buildCampusDetails } from './scene/details.js';
 import { createCampusAvatar } from './scene/avatar.js';
 import { setupMinimap } from './ui/minimap.js';
+import libraryModelUrl from './assets/library.glb?url';
 
 const ICON_SET = { User, Compass, Eye, Route, Leaf, Tag, Map, X, Focus, ChevronLeft, ChevronRight, Pause, Play };
 const refreshIcons = () => createIcons({ icons: ICON_SET });
@@ -127,8 +129,8 @@ const player = {
   isGrounded: true,
   yaw: Math.PI, // avatar model faces local +Z; Math.PI faces -Z (toward 鼎堂图书馆!)
   camYaw: 0, // camera behind avatar looking toward -Z
-  camPitch: 0.28,
-  camDist: 16.5,
+  camPitch: 0.12,
+  camDist: 14.5,
   fpvPitch: -0.02,
   keys: new Set(),
   touchDirs: new Set(),
@@ -195,6 +197,47 @@ const applyTimePreset = (key) => {
   });
 };
 applyTimePreset('afternoon');
+
+// =========================================================================
+// Blender 精模：鼎堂-图书馆（GLB 加载完成后替换旧程序化体块）
+// =========================================================================
+const loadLibraryModel = () => {
+  const loader = new GLTFLoader();
+  loader.load(
+    libraryModelUrl,
+    (gltf) => {
+      const model = gltf.scene;
+      model.name = 'BlenderLibrary';
+      model.position.set(-20, 0.08, 14);
+
+      model.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = true;
+        o.receiveShadow = true;
+        o.userData.landmarkId = 'b10-library';
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((m) => {
+          if (!m || !m.name) return;
+          if (m.name === 'LIB_GlassBlue' || m.name === 'LIB_GlassDeep' || m.name === 'LIB_GlassDoor') {
+            m.emissive = new THREE.Color('#ffd28a');
+            m.emissiveIntensity = TIME_PRESETS[currentTime].emissive;
+            m.needsUpdate = true;
+            if (!buildings.nightMaterials.includes(m)) buildings.nightMaterials.push(m);
+          }
+        });
+      });
+
+      if (buildings.proceduralLibrary) buildings.buildingsGroup.remove(buildings.proceduralLibrary);
+      buildings.buildingsGroup.add(model);
+      buildings.libraryModel = model;
+    },
+    undefined,
+    (err) => {
+      console.warn('图书馆 Blender 模型加载失败，继续使用程序化版本：', err);
+    }
+  );
+};
+loadLibraryModel();
 
 // =========================================================================
 // Official 1-23 Building Drawer & Info Card
