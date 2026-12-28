@@ -233,19 +233,8 @@ export function buildCampusEnvironment(scene) {
     envGroup.add(mesh);
   });
 
-  // Distant low-rise residential context blocks matching Photos 2 & 3
-  const cityMat = new THREE.MeshStandardMaterial({ color: '#d8d5cf', roughness: 0.88 });
-  [
-    [-145, 130, 32, 10, 12], [-100, 130, 32, 10, 12], [-56, 130, 26, 10, 12],
-    [16, 130, 32, 12, 14], [64, 130, 30, 12, 12], [116, 130, 32, 10, 14],
-    [192, -40, 14, 24, 16], [192, 10, 14, 22, 18], [192, 60, 14, 28, 14],
-    [-198, -20, 16, 28, 14], [-198, 36, 16, 26, 12],
-  ].forEach(([x, z, w, d, h]) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), cityMat);
-    b.position.set(x, h / 2, z);
-    b.receiveShadow = true;
-    envGroup.add(b);
-  });
+  // Distant campus / university-town context is built by
+  // buildCampusContext() in scene/contextBuildings.js (detailed, merged, lit).
 
   // 2. Stepped Campus Turf Polygon matching Official Map
   const campusShape = new THREE.Shape();

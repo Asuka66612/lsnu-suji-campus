@@ -3,7 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>乐山师范学院苏稽校区 · 3D实景小人漫游</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>乐山师范学院苏稽校区 · 3D写实校园漫游</title>
   </head>
   <body>
     <div id="app">
@@ -14,7 +15,7 @@
         <div class="loading-card">
           <div class="loading-emblem">乐</div>
           <div class="loading-title">乐山师范学院 · 苏稽校区</div>
-          <div class="loading-sub">按最新校园总览图精雕实景与漫游角色…</div>
+          <div class="loading-sub">加载扫描树木、校园生活与电影镜头…</div>
           <div class="loading-bar"><div class="loading-fill" id="loading-fill"></div></div>
         </div>
       </div>
@@ -24,7 +25,7 @@
         <div class="brand-crest">师</div>
         <div class="brand-text">
           <h1>乐山师范学院 · 苏稽校区</h1>
-          <p>实景布局 · 1—23号楼宇 · 角色漫游</p>
+          <p>真实扫描树木 · 1—23号楼宇 · 电影镜头</p>
         </div>
       </header>
 
@@ -45,6 +46,10 @@
         <button class="mode-btn" data-mode="tour" id="btn-mode-tour" title="自动巡游校园核心地标">
           <span class="icon-slot" data-icon="route"></span>
           <span>自动导览</span>
+        </button>
+        <button class="mode-btn" data-mode="cine" id="btn-mode-cine" title="电影镜头巡游：连续航拍 · 可拖动进度 · 可调速">
+          <span class="icon-slot" data-icon="clapperboard"></span>
+          <span>电影镜头</span>
         </button>
       </nav>
 
@@ -170,6 +175,42 @@
 
       <!-- 3D Projected Floating Labels Container -->
       <div id="labels-layer" class="labels-layer"></div>
+
+      <!-- Cinematic drone-camera overlays -->
+      <div class="cine-vignette" aria-hidden="true"></div>
+      <div class="cine-letterbox" aria-hidden="true"></div>
+      <div id="cine-slate" class="cine-slate" aria-hidden="true"></div>
+
+      <!-- Cinematic flight controls -->
+      <section id="cine-bar" class="cine-bar hidden" aria-label="电影镜头播放控制">
+        <button class="cine-btn" id="cine-prev" title="上一镜" aria-label="上一镜">
+          <span class="icon-slot" data-icon="chevron-left"></span>
+        </button>
+        <div class="cine-meta">
+          <div class="cine-kicker">
+            <span class="cine-index" id="cine-chapter-index">01 / 05</span>
+            <span class="cine-pill">CINEMATIC FLIGHT</span>
+          </div>
+          <div class="cine-title" id="cine-chapter-title">西入口 · 银杏迎宾</div>
+          <div class="cine-sub" id="cine-chapter-sub">沿礼仪中轴穿过西大门，金色林荫夹道推向鼎堂图书馆</div>
+        </div>
+        <button class="cine-btn primary" id="cine-play" title="暂停 / 继续（空格）" aria-label="暂停">
+          <span class="icon-slot" data-icon="pause"></span>
+        </button>
+        <button class="cine-btn" id="cine-next" title="下一镜" aria-label="下一镜">
+          <span class="icon-slot" data-icon="chevron-right"></span>
+        </button>
+        <div class="cine-progress-wrap">
+          <input id="cine-progress" class="cine-progress" type="range" min="0" max="1000" value="0" aria-label="镜头进度" />
+          <div class="cine-progress-meta">
+            <span id="cine-time">00:00 / 01:13</span>
+            <button id="cine-speed" class="cine-speed" title="切换播放速度">1×</button>
+          </div>
+        </div>
+        <button class="cine-btn ghost" id="cine-exit" title="退出电影镜头（Esc）" aria-label="退出电影镜头">
+          <span class="icon-slot" data-icon="x"></span>
+        </button>
+      </section>
 
       <!-- Orbit Helper Hint -->
       <div class="orbit-hint hidden" id="orbit-hint">

@@ -5,3 +5,6 @@ dist/
 Thumbs.db
 *.local
 *.blend1
+tools/.blender_tmp/
+tools/assets/trees/source/
+tools/assets/trees/build.log

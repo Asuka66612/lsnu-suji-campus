@@ -10,150 +10,56 @@ function seeded(seed) {
   };
 }
 
+// A tiny ginkgo-fan leaf sprite for the falling autumn particles. Replacing
+// the old square points with alpha-tested leaves makes the plaza feel calmer
+// and far more photographic at eye level.
+function createGinkgoPetalTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.translate(32, 36);
+  ctx.rotate(-0.3);
+  ctx.beginPath();
+  ctx.moveTo(0, 22);
+  ctx.bezierCurveTo(-12, 15, -24, 2, -22, -9);
+  ctx.quadraticCurveTo(-12, -22, -2, -8);
+  ctx.quadraticCurveTo(0, -5, 2, -8);
+  ctx.quadraticCurveTo(12, -22, 22, -9);
+  ctx.bezierCurveTo(24, 2, 12, 15, 0, 22);
+  ctx.closePath();
+  const grad = ctx.createLinearGradient(0, -20, 0, 22);
+  grad.addColorStop(0, '#ffe47b');
+  grad.addColorStop(0.55, '#eebe39');
+  grad.addColorStop(1, '#b67b22');
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(112, 72, 16, 0.48)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(0, 20);
+  ctx.lineTo(0, -4);
+  ctx.moveTo(0, 3);
+  ctx.lineTo(-7, -7);
+  ctx.moveTo(0, 1);
+  ctx.lineTo(8, -9);
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function buildCampusDetails(scene) {
   const group = new THREE.Group();
   const rand = seeded(2026);
   const dummy = new THREE.Object3D();
 
-  // =========================================================================
-  // 1. Rich Vegetation Matching Official Map Orange/Gold & Green Dots!
-  // =========================================================================
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#6b5340', roughness: 0.92 });
-  const ginkgoMat = new THREE.MeshStandardMaterial({ color: '#e5b238', roughness: 0.78 });
-  const shadeMat1 = new THREE.MeshStandardMaterial({ color: '#467d3c', roughness: 0.84 });
-  const shadeMat2 = new THREE.MeshStandardMaterial({ color: '#5c9448', roughness: 0.86 });
-
-  const ginkgoCoords = [];
-  // Iconic golden ginkgo twin rows flanking West Entrance Plaza (exact Map Image 1!)
-  for (let z = 44; z <= 80; z += 7.2) {
-    ginkgoCoords.push([-36, z, 1.05], [-4, z, 1.05]);
-  }
-  // Golden ginkgo line along south & north flank avenues of central wetland garden (exact Photo 1 & 2!)
-  for (let x = -142; x <= -54; x += 8.5) {
-    ginkgoCoords.push([x, 22, 0.96], [x, -13.5, 0.92]);
-  }
-  // Extra golden trees beside 立德楼 & library moat
-  ginkgoCoords.push([-40, 29, 0.95], [-66, 29, 0.95], [-54, 78, 0.92], [18, 28, 0.95]);
-
-  const gTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.34, 3.2, 6), trunkMat, ginkgoCoords.length);
-  const gCrowns = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.4, 0), ginkgoMat, ginkgoCoords.length);
-  gTrunks.castShadow = true;
-  gCrowns.castShadow = true;
-  gCrowns.receiveShadow = true;
-  ginkgoCoords.forEach(([x, z, s], i) => {
-    dummy.position.set(x, 1.6 * s, z);
-    dummy.scale.set(s, s, s);
-    dummy.rotation.set(0, rand() * Math.PI, 0);
-    dummy.updateMatrix();
-    gTrunks.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(x, 4.4 * s, z);
-    dummy.scale.set(s * 1.05, s * 1.2, s * 1.05);
-    dummy.updateMatrix();
-    gCrowns.setMatrixAt(i, dummy.matrix);
-  });
-  group.add(gTrunks, gCrowns);
-
-  // Lush Sichuan emerald shade trees matching Map Image 1 & aerial Photos 3/4!
-  const shadeCoords = [];
-  const pushCluster = (cx, cz, r, count) => {
-    for (let i = 0; i < count; i++) {
-      const a = rand() * Math.PI * 2;
-      const d = Math.sqrt(rand()) * r;
-      shadeCoords.push([cx + Math.cos(a) * d, cz + Math.sin(a) * d, 0.78 + rand() * 0.45]);
-    }
-  };
-  // West lake garden axis: lush layered wetland shrubs, reeds, & ornamental trees! (EXACT Photo 2!)
-  pushCluster(-122, -4, 6.5, 5);
-  pushCluster(-114, 14, 6.5, 5);
-  pushCluster(-94, -5.5, 7, 6);
-  pushCluster(-84, 15, 6.5, 5);
-  pushCluster(-66, 14.5, 6, 5);
-  pushCluster(-62, -5.5, 5.5, 4);
-
-  // Ornamental low shrub clusters & reed tufts hugging the winding stream banks!
-  const shrubMat = new THREE.MeshStandardMaterial({ color: '#568d41', roughness: 0.92 });
-  const reedMat = new THREE.MeshStandardMaterial({ color: '#9ab065', roughness: 0.9 });
-  const shrubCoords = [];
-  for (let i = 0; i < 68; i++) {
-    const sx = -130 + rand() * 82;
-    const bank = i % 2 === 0 ? -1 : 1;
-    const streamCenterZ = 6.5 + Math.sin((sx + 130) * 0.085) * 3.8;
-    const sz = streamCenterZ + bank * (4.2 + rand() * 6.5);
-    shrubCoords.push([sx, sz, 0.55 + rand() * 0.65]);
-  }
-  const shrubs = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.15, 0), shrubMat, shrubCoords.length);
-  shrubs.receiveShadow = true;
-  shrubs.castShadow = true;
-  shrubCoords.forEach(([sx, sz, s], i) => {
-    dummy.position.set(sx, 0.45 * s, sz);
-    dummy.scale.set(s * 1.35, s * 0.62, s * 1.15);
-    dummy.rotation.set(0, rand() * Math.PI, 0);
-    dummy.updateMatrix();
-    shrubs.setMatrixAt(i, dummy.matrix);
-  });
-  group.add(shrubs);
-
-  const reeds = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.42, 1.35, 5), reedMat, 54);
-  for (let i = 0; i < 54; i++) {
-    const rx = -128 + rand() * 78;
-    const bank = i % 2 === 0 ? -1 : 1;
-    const cz = 6.5 + Math.sin((rx + 130) * 0.085) * 3.8;
-    dummy.position.set(rx, 0.62, cz + bank * (3.1 + rand() * 1.2));
-    dummy.scale.set(0.9 + rand() * 0.5, 0.8 + rand() * 0.55, 0.9 + rand() * 0.5);
-    dummy.rotation.set((rand() - 0.5) * 0.18, rand() * Math.PI, (rand() - 0.5) * 0.18);
-    dummy.updateMatrix();
-    reeds.setMatrixAt(i, dummy.matrix);
-  }
-  group.add(reeds);
-  // Perimeter lush tree belts
-  for (let x = -156; x <= 144; x += 15) {
-    if (Math.abs(x + 20) < 24) continue;
-    shadeCoords.push([x, 91, 1.0 + rand() * 0.25]);
-  }
-  for (let x = -154; x <= -12; x += 16) {
-    shadeCoords.push([x, -64, 1.05 + rand() * 0.3]);
-  }
-  for (let z = -98; z <= 80; z += 18) {
-    shadeCoords.push([156, z, 1.0 + rand() * 0.3]);
-  }
-  // 韵升楼 inner circular garden trees
-  pushCluster(-129, -32, 6, 4);
-  // Dorm courtyard pocket trees (between 风华苑 1-8)
-  pushCluster(79, -12, 8, 6);
-  pushCluster(116, -6, 8, 6);
-  pushCluster(79, 4, 6, 4);
-  pushCluster(116, 8, 6, 4);
-  // Surrounding lush park belt behind commercial lake (Photo 2/3!)
-  pushCluster(28, -96, 14, 7);
-  pushCluster(-26, -86, 18, 8);
-  pushCluster(-96, -88, 22, 9);
-  pushCluster(-186, -40, 18, 6);
-  pushCluster(-186, 40, 18, 6);
-  pushCluster(176, -50, 16, 6);
-  pushCluster(176, 40, 16, 6);
-
-  const sTrunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.35, 2.8, 6), trunkMat, shadeCoords.length);
-  const sC1 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.8, 0), shadeMat1, Math.ceil(shadeCoords.length / 2));
-  const sC2 = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.5, 0), shadeMat2, Math.floor(shadeCoords.length / 2));
-  sTrunks.castShadow = true;
-  sC1.castShadow = true;
-  sC2.castShadow = true;
-  let i1 = 0;
-  let i2 = 0;
-  shadeCoords.forEach(([x, z, s], i) => {
-    dummy.position.set(x, 1.4 * s, z);
-    dummy.scale.set(s, s, s);
-    dummy.rotation.set(0, rand() * Math.PI, 0);
-    dummy.updateMatrix();
-    sTrunks.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(x, 4.1 * s, z);
-    dummy.scale.set(s * (0.95 + rand() * 0.25), s * 0.9, s * (0.95 + rand() * 0.25));
-    dummy.updateMatrix();
-    if (i % 2 === 0) sC1.setMatrixAt(i1++, dummy.matrix);
-    else sC2.setMatrixAt(i2++, dummy.matrix);
-  });
-  group.add(sTrunks, sC1, sC2);
-
+  // All campus trees are now real scanned / LOD-instanced species in
+  // scene/trees.js. This module keeps the small-scale planting, street
+  // furniture, flags, shuttle, petals and stars.
+  // The old faceted shrub/reed cones were removed in v3: the ecological garden
+  // now relies on its scanned tree canopies, lawn mounds, stream and bridges,
+  // which hold up much better in the low cinematic fly-through.
   // =========================================================================
   // 2. Campus Streetlamps & Night Glow Sprites
   // =========================================================================
@@ -248,33 +154,87 @@ export function buildCampusDetails(scene) {
     group.add(pole, cap);
   });
 
-  // Colorful flowerbeds around library plaza & dorms
-  const flowerCols = ['#e87b92', '#f2b844', '#b85c6c', '#e68c64'];
-  [[-31, 40], [-9, 40], [74, -2], [86, -2], [116, 2], [-129, -32]].forEach(([fx, fz], i) => {
-    const bed = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.3, 0.32, 16), new THREE.MeshStandardMaterial({ color: '#c4bcb0', roughness: 0.8 }));
-    bed.position.set(fx, 0.16, fz);
-    const bush = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(1.65, 0),
-      new THREE.MeshStandardMaterial({ color: flowerCols[i % flowerCols.length], roughness: 0.78 })
-    );
-    bush.scale.set(1.15, 0.48, 1.15);
-    bush.position.set(fx, 0.46, fz);
-    group.add(bed, bush);
+  // Low, naturalistic planters around the plaza & dorms: stone rim + dark soil,
+  // rounded evergreen shrubs (instanced, per-instance leaf greens) and tiny
+  // flower heads — far calmer than the old faceted pink/yellow blobs.
+  const flowerBeds = [[-31, 40], [-9, 40], [74, -2], [86, -2], [116, 2], [-129, -32]];
+  const planterMat = new THREE.MeshStandardMaterial({ color: '#c4bcb0', roughness: 0.84 });
+  const soilMat = new THREE.MeshStandardMaterial({ color: '#493a2d', roughness: 0.96 });
+  const bushPalette = ['#496f3c', '#5e8447', '#4e7b48', '#628858'];
+  const blossomPalette = ['#e88b9e', '#f3c460', '#f0d4da', '#db786c', '#f7e8d4'];
+  const bushes = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.95, 10, 7),
+    new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 }),
+    flowerBeds.length * 5
+  );
+  const blossoms = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.075, 5, 4),
+    new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 }),
+    flowerBeds.length * 22
+  );
+  let bushIdx = 0;
+  let blossomIdx = 0;
+  const tint = new THREE.Color();
+  flowerBeds.forEach(([fx, fz], i) => {
+    const planter = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 2.25, 0.34, 18), planterMat);
+    planter.position.set(fx, 0.17, fz);
+    planter.receiveShadow = true;
+    planter.castShadow = true;
+    const soil = new THREE.Mesh(new THREE.CylinderGeometry(1.84, 1.84, 0.08, 18), soilMat);
+    soil.position.set(fx, 0.37, fz);
+    group.add(planter, soil);
+    for (let j = 0; j < 5; j++) {
+      const a = (j / 5) * Math.PI * 2 + i * 0.7;
+      const rr = j === 4 ? 0.15 : 0.86;
+      const s = j === 4 ? 0.86 : 0.64 + (j % 2) * 0.12;
+      dummy.position.set(fx + Math.cos(a) * rr, 0.6, fz + Math.sin(a) * rr);
+      dummy.scale.set(s * 1.08, s * 0.65, s);
+      dummy.rotation.set(0, a, 0);
+      dummy.updateMatrix();
+      bushes.setMatrixAt(bushIdx, dummy.matrix);
+      bushes.setColorAt(bushIdx, tint.set(bushPalette[(i + j) % bushPalette.length]));
+      bushIdx++;
+    }
+    for (let k = 0; k < 22; k++) {
+      const a = rand() * Math.PI * 2;
+      const rr = Math.sqrt(rand()) * 1.62;
+      dummy.position.set(fx + Math.cos(a) * rr, 0.78 + rand() * 0.38, fz + Math.sin(a) * rr);
+      dummy.scale.setScalar(0.75 + rand() * 0.65);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      blossoms.setMatrixAt(blossomIdx, dummy.matrix);
+      blossoms.setColorAt(blossomIdx, tint.set(blossomPalette[Math.floor(rand() * blossomPalette.length)]));
+      blossomIdx++;
+    }
   });
+  bushes.instanceMatrix.needsUpdate = true;
+  bushes.instanceColor.needsUpdate = true;
+  bushes.castShadow = true;
+  bushes.receiveShadow = true;
+  blossoms.instanceMatrix.needsUpdate = true;
+  blossoms.instanceColor.needsUpdate = true;
+  group.add(bushes, blossoms);
 
-  // Three waving flags at West Entrance Plaza!
+  // Three waving flags, moved to the west edge of the plaza so the central
+  // axis from the gate to the library stays completely unobstructed.
   const flags = [];
-  const fBase = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.55, 2.6), new THREE.MeshStandardMaterial({ color: '#d0cac0' }));
-  fBase.position.set(-20, 0.28, 76);
+  const flagX = -29.1;
+  const flagZ = 85.6;
+  const fBase = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.5, 2.1), new THREE.MeshStandardMaterial({ color: '#d0cac0' }));
+  fBase.position.set(flagX, 0.26, flagZ);
   group.add(fBase);
   const poleMat = new THREE.MeshStandardMaterial({ color: '#d8dee4', metalness: 0.7, roughness: 0.28 });
-  [{ dx: 0, h: 12.5, c: '#d12c2c' }, { dx: -2.6, h: 10.6, c: '#2b5485' }, { dx: 2.6, h: 10.6, c: '#9e4436' }].forEach((f) => {
+  [
+    { dx: 0, h: 11.2, c: '#d12c2c', w: 2.35 },
+    { dx: -1.55, h: 9.8, c: '#2b5485', w: 1.8 },
+    { dx: 1.55, h: 9.8, c: '#9e4436', w: 1.8 },
+  ].forEach((f) => {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, f.h, 8), poleMat);
-    pole.position.set(-20 + f.dx, f.h / 2 + 0.4, 76);
-    const geo = new THREE.PlaneGeometry(2.6, 1.65, 8, 2);
-    geo.translate(1.3, 0, 0);
+    pole.position.set(flagX + f.dx, f.h / 2 + 0.4, flagZ);
+    const geo = new THREE.PlaneGeometry(f.w, f.w * 0.64, 8, 2);
+    geo.translate(f.w / 2, 0, 0);
     const cloth = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: f.c, side: THREE.DoubleSide }));
-    cloth.position.set(-20 + f.dx, f.h - 0.5, 76);
+    cloth.position.set(flagX + f.dx, f.h - 0.35, flagZ);
     group.add(pole, cloth);
     flags.push({ mesh: cloth, base: geo.attributes.position.array.slice() });
   });
@@ -293,32 +253,8 @@ export function buildCampusDetails(scene) {
   shuttle.traverse((c) => { if (c.isMesh) c.castShadow = true; });
   group.add(shuttle);
 
-  // =========================================================================
-  // 6. Friendly NPC Students Strolling Campus
-  // =========================================================================
-  const npcCols = ['#d46a55', '#4c7da0', '#e3b358', '#528f76', '#7f6ea8', '#f0ece4'];
-  const npcs = [];
-  [
-    { x1: -28, z1: 48, x2: -12, z2: 48, s: 0.14 },
-    { x1: -115, z1: 24, x2: -62, z2: 24, s: 0.08 },
-    { x1: 18, z1: -36, x2: 18, z2: -4, s: 0.1 },
-    { x1: 48, z1: -32, x2: 48, z2: 22, s: 0.09 },
-    { x1: 72, z1: 14, x2: 120, z2: 14, s: 0.1 },
-    { x1: 74, z1: 32, x2: 132, z2: 32, s: 0.1 },
-    { x1: 52, z1: -84, x2: 52, z2: -52, s: 0.12 },
-  ].forEach((p, i) => {
-    const g = new THREE.Group();
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.95, 8), new THREE.MeshStandardMaterial({ color: npcCols[i % npcCols.length] }));
-    torso.position.y = 0.85;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshStandardMaterial({ color: '#f4ceb2' }));
-    head.position.y = 1.56;
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.5, 8), new THREE.MeshStandardMaterial({ color: '#384452' }));
-    leg.position.y = 0.25;
-    g.add(torso, head, leg);
-    g.traverse((c) => { if (c.isMesh) c.castShadow = true; });
-    group.add(g);
-    npcs.push({ mesh: g, ...p, phase: rand() * Math.PI * 2 });
-  });
+  // Students & pedestrians are generated with articulated walk cycles in
+  // scene/pedestrians.js (called from main.js).
 
   // Gentle wooden boat gliding on north-east commercial lake!
   const boat = new THREE.Group();
@@ -332,7 +268,7 @@ export function buildCampusDetails(scene) {
   group.add(boat);
 
   // Falling golden ginkgo petals over West Entrance Plaza
-  const petalCount = 220;
+  const petalCount = 150;
   const petalPos = new Float32Array(petalCount * 3);
   const petalMeta = [];
   for (let i = 0; i < petalCount; i++) {
@@ -343,7 +279,15 @@ export function buildCampusDetails(scene) {
   }
   const petalGeo = new THREE.BufferGeometry();
   petalGeo.setAttribute('position', new THREE.BufferAttribute(petalPos, 3));
-  const petals = new THREE.Points(petalGeo, new THREE.PointsMaterial({ color: '#f2c244', size: 0.5, transparent: true, opacity: 0.9 }));
+  const petals = new THREE.Points(petalGeo, new THREE.PointsMaterial({
+    color: '#fff3cd',
+    map: createGinkgoPetalTexture(),
+    size: 0.58,
+    transparent: true,
+    alphaTest: 0.18,
+    depthWrite: false,
+    opacity: 0.92,
+  }));
   group.add(petals);
 
   // Twinkling nighttime stars
@@ -392,11 +336,6 @@ export function buildCampusDetails(scene) {
       dist -= s.len;
     }
 
-    npcs.forEach((n) => {
-      const u = 0.5 + 0.5 * Math.sin(elapsed * n.s + n.phase);
-      n.mesh.position.set(n.x1 + (n.x2 - n.x1) * u, 0.08 + Math.abs(Math.sin(elapsed * 5 + n.phase)) * 0.05, n.z1 + (n.z2 - n.z1) * u);
-    });
-
     const ba = elapsed * 0.12;
     const bx = 98 + Math.cos(ba) * 18;
     const bz = -70 + Math.sin(ba) * 8;
@@ -422,9 +361,6 @@ export function buildCampusDetails(scene) {
   };
 
   const setSeason = (isAutumn) => {
-    ginkgoMat.color.set(isAutumn ? '#e5b238' : '#589c46');
-    shadeMat1.color.set(isAutumn ? '#467d3c' : '#3a7a36');
-    shadeMat2.color.set(isAutumn ? '#5c9448' : '#4f8f44');
     petals.visible = isAutumn;
   };
 

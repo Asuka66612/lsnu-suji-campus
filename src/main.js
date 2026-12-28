@@ -2,7 +2,7 @@ import './styles.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { createIcons, User, Compass, Eye, Route, Leaf, Tag, Map, X, Focus, ChevronLeft, ChevronRight, Pause, Play } from 'lucide';
+import { createIcons, User, Compass, Eye, Route, Clapperboard, Leaf, Tag, Map as MapIcon, X, Focus, ChevronLeft, ChevronRight, Pause, Play } from 'lucide';
 import {
   CATEGORY_META,
   COLLIDERS,
@@ -14,11 +14,15 @@ import { buildCampusEnvironment, createSkyDome } from './scene/environment.js';
 import { buildCampusBuildings } from './scene/buildings.js';
 import { buildCampusDetails } from './scene/details.js';
 import { createCampusAvatar } from './scene/avatar.js';
+import { buildCampusContext } from './scene/contextBuildings.js';
+import { createScannedTrees } from './scene/trees.js';
+import { createPedestrians } from './scene/pedestrians.js';
+import { createCinematicCamera } from './scene/cinematic.js';
 import { setupMinimap } from './ui/minimap.js';
 import libraryModelUrl from './assets/library.glb?url';
 
-const ICON_SET = { User, Compass, Eye, Route, Leaf, Tag, Map, X, Focus, ChevronLeft, ChevronRight, Pause, Play };
-const refreshIcons = () => createIcons({ icons: ICON_SET });
+const ICON_SET = { User, Compass, Eye, Route, Clapperboard, Leaf, Tag, Map: MapIcon, X, Focus, ChevronLeft, ChevronRight, Pause, Play };
+const refreshIcons = () => createIcons({ icons: ICON_SET, nameAttr: 'data-icon' });
 refreshIcons();
 
 // =========================================================================
@@ -32,7 +36,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
 
@@ -106,9 +110,12 @@ const TIME_PRESETS = {
 loadingFill.style.width = '40%';
 const env = buildCampusEnvironment(scene);
 loadingFill.style.width = '68%';
+const context = buildCampusContext(scene);
 const buildings = buildCampusBuildings(scene);
 loadingFill.style.width = '84%';
 const details = buildCampusDetails(scene);
+const scannedTrees = createScannedTrees(scene);
+const pedestrians = createPedestrians(scene);
 const avatar = createCampusAvatar(scene);
 loadingFill.style.width = '100%';
 setTimeout(() => loadingOverlay.classList.add('done'), 260);
@@ -191,6 +198,10 @@ const applyTimePreset = (key) => {
   });
   buildings.nightMaterials.forEach((m) => {
     m.emissiveIntensity = p.emissive;
+  });
+  // Context skyline glows more softly than the on-campus hero buildings.
+  context.nightMaterials.forEach((m) => {
+    m.emissiveIntensity = p.emissive * 0.45;
   });
   document.querySelectorAll('.chip-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.time === key);
@@ -385,41 +396,70 @@ const labelEls = LANDMARKS.map((lm) => {
 });
 
 const tempVec = new THREE.Vector3();
+const labelSizeCache = new Map();
+const hideLabel = (el) => {
+  el.style.opacity = '0';
+  el.style.pointerEvents = 'none';
+};
 const updateLabels = () => {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  labelEls.forEach(({ lm, el, pos }) => {
-    if (!showLabels) {
-      el.style.opacity = '0';
-      el.style.pointerEvents = 'none';
-      return;
-    }
+  const visible = showLabels && mode !== 'cine';
+  const candidates = [];
+  labelEls.forEach(({ lm, el, pos }, index) => {
+    if (!visible) { hideLabel(el); return; }
     const dist = camera.position.distanceTo(pos);
     const maxDist = lm.major ? 320 : 185;
     if (dist > maxDist || dist < 7) {
-      el.style.opacity = '0';
-      el.style.pointerEvents = 'none';
+      hideLabel(el);
       return;
     }
     tempVec.copy(pos).project(camera);
     if (tempVec.z > 1 || tempVec.z < -1) {
-      el.style.opacity = '0';
-      el.style.pointerEvents = 'none';
+      hideLabel(el);
       return;
     }
     const sx = (tempVec.x * 0.5 + 0.5) * vw;
     const sy = (-tempVec.y * 0.5 + 0.5) * vh;
     if (sx < -40 || sx > vw + 40 || sy < -30 || sy > vh + 30) {
-      el.style.opacity = '0';
-      el.style.pointerEvents = 'none';
+      hideLabel(el);
       return;
     }
-    el.style.left = `${sx}px`;
-    el.style.top = `${sy}px`;
     const fade = THREE.MathUtils.clamp((maxDist - dist) / 40, 0, 1);
-    el.style.opacity = String(fade);
-    el.style.pointerEvents = fade > 0.25 ? 'auto' : 'none';
+    let size = labelSizeCache.get(el);
+    if (!size) {
+      size = { w: el.offsetWidth || 100, h: el.offsetHeight || 24 };
+      labelSizeCache.set(el, size);
+    }
+    const rect = {
+      x1: sx - size.w / 2 - 4, y1: sy - size.h - 3,
+      x2: sx + size.w / 2 + 4, y2: sy + 2,
+    };
+    // Keep the top HUD, screen edges and minimap unobstructed.
+    if (rect.y2 < 128 || rect.x1 < 4 || rect.x2 > vw - 4 || rect.y1 > vh - 4) {
+      hideLabel(el);
+      return;
+    }
+    if (rect.x2 > vw - 240 && rect.y1 > vh - 190) {
+      hideLabel(el);
+      return;
+    }
+    candidates.push({ lm, el, pos, index, sx, sy, fade, e: 0, rect });
   });
+  // Greedy de-clutter: majors first, then nearer labels; anything overlapping
+  // an already placed bubble is hidden for this frame instead of piling up.
+  candidates.sort((a, b) => (Number(b.lm.major) - Number(a.lm.major)) || (a.pos.distanceToSquared(camera.position) - b.pos.distanceToSquared(camera.position)) || (a.index - b.index));
+  const placed = [];
+  for (const c of candidates) {
+    const r = c.rect;
+    const clash = placed.some((p) => !(r.x2 < p.x1 || r.x1 > p.x2 || r.y2 < p.y1 || r.y1 > p.y2));
+    if (clash || c.fade <= 0.03) { hideLabel(c.el); continue; }
+    placed.push(r);
+    c.el.style.left = `${c.sx.toFixed(1)}px`;
+    c.el.style.top = `${c.sy.toFixed(1)}px`;
+    c.el.style.opacity = String(c.fade);
+    c.el.style.pointerEvents = c.fade > 0.25 ? 'auto' : 'none';
+  }
 };
 
 // =========================================================================
@@ -476,6 +516,16 @@ const triggerJump = () => {
 };
 
 window.addEventListener('keydown', (e) => {
+  if (mode === 'cine') {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      cine.toggle();
+      return;
+    }
+    if (e.code === 'ArrowLeft') { e.preventDefault(); cine.prevChapter(); return; }
+    if (e.code === 'ArrowRight') { e.preventDefault(); cine.nextChapter(); return; }
+    if (e.code === 'Escape') { e.preventDefault(); setMode('avatar'); return; }
+  }
   if (e.code === 'Space' && (mode === 'avatar' || mode === 'fpv')) {
     e.preventDefault();
     triggerJump();
@@ -535,17 +585,47 @@ document.getElementById('btn-tour-exit').addEventListener('click', () => setMode
 // =========================================================================
 const walkHud = document.getElementById('walk-hud');
 const orbitHint = document.getElementById('orbit-hint');
+const cine = createCinematicCamera({
+  camera,
+  onExit: () => setMode('avatar'),
+  refreshIcons,
+});
 
 function setMode(next) {
+  if (next === mode) return;
+  const previous = mode;
+  if (next !== 'cine' && cine.active) {
+    cine.leave();
+    camera.fov = 50;
+    camera.updateProjectionMatrix();
+  }
   mode = next;
+  document.body.classList.toggle('cinematic', mode === 'cine');
   document.querySelectorAll('.mode-btn').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
   controls.enabled = mode === 'orbit' || mode === 'tour';
   walkHud.classList.toggle('hidden', !(mode === 'avatar' || mode === 'fpv'));
   orbitHint.classList.toggle('hidden', mode !== 'orbit');
   tourBar.classList.toggle('hidden', mode !== 'tour');
-  avatar.setVisible(mode !== 'fpv');
+  avatar.setVisible(mode === 'avatar' || mode === 'orbit' || mode === 'tour');
 
-  if (mode === 'orbit') {
+  if (mode === 'cine') {
+    tween = null;
+    proxToast.classList.add('hidden');
+    infoCard.classList.add('hidden');
+    drawer.classList.remove('open');
+    cine.enter();
+  } else if (mode === 'avatar') {
+    if (previous === 'cine') {
+      // Clean cut back from the drone to the third-person follow camera.
+      const gy = getGroundHeight(player.pos.x, player.pos.z);
+      camera.position.set(
+        player.pos.x + Math.sin(player.camYaw) * Math.cos(player.camPitch) * player.camDist,
+        Math.max(gy + 1.2, player.pos.y + 2.5 + Math.sin(player.camPitch) * player.camDist),
+        player.pos.z + Math.cos(player.camYaw) * Math.cos(player.camPitch) * player.camDist
+      );
+      camera.lookAt(player.pos.x, player.pos.y + 2.5, player.pos.z);
+    }
+  } else if (mode === 'orbit') {
     tween = null;
     proxToast.classList.add('hidden');
     // Signature Photo 2 drone axis: sweeping right over 北入口 → Central Wetland Garden → 鼎堂-图书馆 → 风华苑 → Mount Emei!
@@ -561,6 +641,7 @@ document.getElementById('btn-mode-avatar').addEventListener('click', () => setMo
 document.getElementById('btn-mode-orbit').addEventListener('click', () => setMode('orbit'));
 document.getElementById('btn-mode-fpv').addEventListener('click', () => setMode('fpv'));
 document.getElementById('btn-mode-tour').addEventListener('click', () => setMode('tour'));
+document.getElementById('btn-mode-cine').addEventListener('click', () => setMode('cine'));
 
 document.querySelectorAll('.chip-btn').forEach((btn) => {
   btn.addEventListener('click', () => applyTimePreset(btn.dataset.time));
@@ -577,6 +658,7 @@ const seasonLabel = document.getElementById('season-label');
 seasonBtn.addEventListener('click', () => {
   isAutumn = !isAutumn;
   details.setSeason(isAutumn);
+  scannedTrees.setSeason(isAutumn);
   seasonLabel.textContent = isAutumn ? '金秋' : '盛夏';
   seasonBtn.classList.toggle('active', isAutumn);
 });
@@ -622,6 +704,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  labelSizeCache.clear();
 });
 
 // =========================================================================
@@ -638,6 +721,7 @@ function animate() {
 
   env.waterMaterials.forEach((wm) => { wm.uniforms.uTime.value = elapsed; });
   details.update(elapsed, dt, { isAutumn, isNight: TIME_PRESETS[currentTime].isNight });
+  pedestrians.update(dt, elapsed);
 
   if (mode === 'avatar' || mode === 'fpv') {
     const moveFwd =
@@ -730,6 +814,9 @@ function animate() {
       nearLandmarkId = null;
       proxToast.classList.add('hidden');
     }
+  } else if (mode === 'cine') {
+    avatar.updateAnim(dt, elapsed, { speedRatio: 0, isAirborne: false });
+    cine.update(dt);
   } else {
     if (tween) {
       tween.elapsed += dt;
@@ -751,5 +838,59 @@ function animate() {
   minimap.draw(player.pos, player.yaw, TIME_PRESETS[currentTime].isNight);
   renderer.render(scene, camera);
 }
+
+// Deep links for sharing a particular atmosphere / flight shot, e.g.
+//   ./?mode=cine&t=24&time=sunset
+const query = new URLSearchParams(window.location.search);
+if (query.get('time') && TIME_PRESETS[query.get('time')]) applyTimePreset(query.get('time'));
+if (query.get('season') === 'summer') seasonBtn.click();
+const initialMode = query.get('mode');
+if (initialMode === 'cine' || initialMode === 'orbit' || initialMode === 'fpv' || initialMode === 'tour') {
+  setMode(initialMode);
+  if (initialMode === 'cine' && query.has('t')) cine.seek(Number(query.get('t')) || 0);
+  if (initialMode === 'cine' && query.has('speed')) {
+    const s = Number(query.get('speed'));
+    if ([0.5, 1, 1.5, 2].includes(s)) cine.setSpeed(s);
+  }
+  if (initialMode === 'cine' && query.get('paused') === '1' && cine.playing) cine.toggle();
+}
+
+// Small read-only diagnostics surface used by browser QA / perf checks.
+window.__CAMPUS__ = {
+  getMode: () => mode,
+  setMode,
+  applyTimePreset,
+  trees: scannedTrees,
+  context,
+  cine: {
+    seek: (t) => cine.seek(t),
+    next: () => cine.nextChapter(),
+    prev: () => cine.prevChapter(),
+    toggle: () => cine.toggle(),
+    state: () => cine.getState(),
+    chapters: cine.chapters,
+  },
+  stats: () => {
+    let objects = 0;
+    let meshes = 0;
+    scene.traverse((o) => {
+      objects++;
+      if (o.isMesh) meshes++;
+    });
+    return {
+      mode,
+      time: currentTime,
+      objects,
+      meshes,
+      libraryLoaded: !!buildings.libraryModel,
+      trees: scannedTrees.getStats(),
+      pedestrians: pedestrians.count,
+      render: {
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+      },
+    };
+  },
+};
 
 animate();

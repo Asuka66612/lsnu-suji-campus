@@ -1,0 +1,37 @@
+{
+  "generator": "tools/blender/build_scanned_trees.py",
+  "blender": "5.3.1",
+  "trees": [
+    {
+      "id": "island_tree_01",
+      "key": "island01",
+      "height_m": 9.2,
+      "width_m": 8.7,
+      "depth_m": 8.82,
+      "source_tris": 1599403,
+      "lod0_tris": 78000,
+      "lod1_tris": 15000,
+      "nodes": [
+        "TREE_island01_LOD0",
+        "TREE_island01_LOD1"
+      ]
+    },
+    {
+      "id": "island_tree_02",
+      "key": "island02",
+      "height_m": 7.3,
+      "width_m": 8.84,
+      "depth_m": 8.72,
+      "source_tris": 1072212,
+      "lod0_tris": 72000,
+      "lod1_tris": 14000,
+      "nodes": [
+        "TREE_island02_LOD0",
+        "TREE_island02_LOD1"
+      ]
+    }
+  ],
+  "draco": true,
+  "glb_bytes": 4448252,
+  "elapsed_s": 47.3
+}

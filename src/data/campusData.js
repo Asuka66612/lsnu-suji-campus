@@ -453,14 +453,14 @@ export function getGroundHeight(x, z) {
   return 0.08;
 }
 
-// Perimeter shuttle waypoints matching official campus ring road
+// Shuttle loop uses the wide perimeter municipal road, not the ceremonial
+// west plaza. This keeps the gate → fountain → library axis clear at all times
+// (the previous inner loop could park the bus directly in front of spawn).
 export const SHUTTLE_WAYPOINTS = [
-  [-155, 84],
-  [145, 84],
-  [145, -104],
-  [36, -104],
-  [2, -62],
-  [-155, -62],
+  [-166, 102],
+  [166, 102],
+  [166, -113],
+  [-166, -113],
 ];
 
 // Simple minimap building rects matching exact map layout (normalized in minimap.js)
