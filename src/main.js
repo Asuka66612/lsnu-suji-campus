@@ -53,7 +53,7 @@ window.setTimeout(() => {
     console.warn('写实资源下载较慢，先进入可交互校园；扫描树木与图书馆会在后台继续加载。');
     sealLoading();
   }
-}, 60000);
+}, 180000);
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
