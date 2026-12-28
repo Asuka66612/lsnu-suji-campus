@@ -31,6 +31,29 @@ refreshIcons();
 const canvas = document.getElementById('scene');
 const loadingOverlay = document.getElementById('loading');
 const loadingFill = document.getElementById('loading-fill');
+// The two hero 3D assets (library + scanned trees) stream in parallel after
+// the procedural scene is ready. Keep the splash until both settle so a slow
+// connection never flashes the old procedural library first; a safety timeout
+// still lets the interactive scene through if a CDN request stalls.
+let pendingAssets = 2;
+let loadingSealed = false;
+const sealLoading = () => {
+  if (loadingSealed) return;
+  loadingSealed = true;
+  loadingFill.style.width = '100%';
+  setTimeout(() => loadingOverlay.classList.add('done'), 260);
+};
+const assetSettled = () => {
+  pendingAssets = Math.max(0, pendingAssets - 1);
+  loadingFill.style.width = `${78 + (2 - pendingAssets) * 11}%`;
+  if (pendingAssets === 0) sealLoading();
+};
+window.setTimeout(() => {
+  if (!loadingSealed) {
+    console.warn('写实资源下载较慢，先进入可交互校园；扫描树木与图书馆会在后台继续加载。');
+    sealLoading();
+  }
+}, 60000);
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -107,18 +130,17 @@ const TIME_PRESETS = {
   },
 };
 
-loadingFill.style.width = '40%';
+loadingFill.style.width = '44%';
 const env = buildCampusEnvironment(scene);
-loadingFill.style.width = '68%';
+loadingFill.style.width = '58%';
 const context = buildCampusContext(scene);
 const buildings = buildCampusBuildings(scene);
-loadingFill.style.width = '84%';
+loadingFill.style.width = '68%';
 const details = buildCampusDetails(scene);
-const scannedTrees = createScannedTrees(scene);
+const scannedTrees = createScannedTrees(scene, { onReady: assetSettled });
 const pedestrians = createPedestrians(scene);
 const avatar = createCampusAvatar(scene);
-loadingFill.style.width = '100%';
-setTimeout(() => loadingOverlay.classList.add('done'), 260);
+loadingFill.style.width = '78%';
 
 // =========================================================================
 // App State
@@ -264,10 +286,12 @@ const loadLibraryModel = () => {
       if (buildings.proceduralLibrary) buildings.buildingsGroup.remove(buildings.proceduralLibrary);
       buildings.buildingsGroup.add(model);
       buildings.libraryModel = model;
+      assetSettled();
     },
     undefined,
     (err) => {
       console.warn('图书馆 Blender 模型加载失败，继续使用程序化版本：', err);
+      assetSettled();
     }
   );
 };

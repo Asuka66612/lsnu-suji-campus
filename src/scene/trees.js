@@ -113,7 +113,7 @@ function buildPlacements() {
   return out;
 }
 
-export function createScannedTrees(scene) {
+export function createScannedTrees(scene, { onReady } = {}) {
   const group = new THREE.Group();
   group.name = 'ScannedCampusTrees';
   scene.add(group);
@@ -216,11 +216,13 @@ export function createScannedTrees(scene) {
       applySeason();
       // Drop the loader scene shell; shared geometry/materials stay referenced.
       draco.dispose();
+      onReady?.();
     },
     undefined,
     (err) => {
       console.warn('扫描树木模型加载失败：', err);
       draco.dispose();
+      onReady?.();
     }
   );
 
