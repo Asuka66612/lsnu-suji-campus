@@ -4,24 +4,21 @@
 
 在线试玩：<https://asuka66612.github.io/lsnu-suji-campus/>
 
-## Blender 渲染图
+## Blender 渲染图 · 图书馆 v2（写实重制）
 
-通过 Blender MCP 实时连接到 Blender 5.3，在真实 Blender 场景中布光、搭景并用 Cycles（OptiX GPU）渲染：
+对照提供的实拍照片重建，并通过 Blender MCP 在 Blender 5.3 中搭景，Cycles（OptiX GPU，320 samples + 降噪）渲染：
 
-| 主视觉（含镜面水池反射） | 正立面（对称倒影） |
+| 主视觉 · 广场斜视 | 正立面 · 广场中轴 |
 | --- | --- |
-| ![图书馆主视觉](renders/library_hero.png) | ![图书馆正立面](renders/library_front.png) |
+| ![图书馆主视觉](renders/library_v2_hero.png) | ![图书馆正立面](renders/library_v2_front.png) |
 
-| 三分之二侧视 | 立面细节 |
-| --- | --- |
-| ![图书馆侧视](renders/library_threequarter.png) | ![图书馆立面细节](renders/library_detail.png) |
+![立面细节：退台叠板、玻璃幕墙、悬浮挑檐](renders/library_v2_detail.png)
 
-![黄昏氛围版](renders/library_dusk.png)
-
-- 全部渲染为 1920×1080 PNG，放在 `renders/` 下
-- 可编辑工程：[`renders/library_studio.blend`](renders/library_studio.blend)（白天）与 [`renders/library_studio_dusk.blend`](renders/library_studio_dusk.blend)（黄昏）
-- 搭景脚本：`tools/blender/mcp_studio_scene.py`、`tools/blender/mcp_studio_dusk.py`（在已连接 MCP 的 Blender 中执行）
-- 搭景由近景水池、石铺广场、银杏树阵、草坪绿篱与远景山体构成；它们只用于渲染展示，不影响网页里的校园场景
+- 三张成品均为 1920×1080 PNG，位于 `renders/library_v2_*.png`
+- 可编辑工程：[`renders/library_studio_v2.blend`](renders/library_studio_v2.blend)（贴图已打包）
+- 建模脚本：[`tools/blender/library_v2_build.py`](tools/blender/library_v2_build.py)；影棚/环境脚本：[`tools/blender/library_v2_studio.py`](tools/blender/library_v2_studio.py)
+- v2 变化：真正按实拍重建四层退台叠板、条形铝板挑檐、通高玻璃中庭与细柱廊；加入由 Poly Haven CC0 的 HDRI 天空、PBR 石材铺地、草坪、真实叶片卡片和枝干生成的树木、绿篱、路灯与国旗。网页使用的 `src/assets/library.glb` 也已同步换成 v2（约 5 MB）。
+- 上一版卡通风格渲染保留在 `renders/archive_v1/`；对应脚本 `mcp_studio_scene.py` / `mcp_studio_dusk.py`。
 
 ## 已有玩法
 
@@ -48,8 +45,10 @@ npm run preview   # 预览构建产物
 - `src/data/campusData.js` — 23 处楼宇 / 出入口、导览站点、碰撞体
 - `src/scene/` — 建筑、环境、细节、角色与贴图
 - `src/ui/minimap.js` — 小地图
-- `src/assets/library.glb` — 用 Blender 依据实拍图重建的「鼎堂-图书馆」精模
-- `tools/blender/build_library.py` — 生成图书馆 GLB 的 Blender 脚本
+- `src/assets/library.glb` — 用 Blender 依据实拍图重建的「鼎堂-图书馆」v2 精模
+- `tools/blender/library_v2_build.py` — 重建 v2 图书馆 GLB 的脚本
+- `tools/blender/library_v2_studio.py` — v2 HDRI/PBR 广场、树木与相机渲染场景
+- `tools/blender/build_library.py` — v1 建模脚本（历史保留）
 
 ## 说明
 

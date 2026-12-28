@@ -199,7 +199,7 @@ const applyTimePreset = (key) => {
 applyTimePreset('afternoon');
 
 // =========================================================================
-// Blender 精模：鼎堂-图书馆（GLB 加载完成后替换旧程序化体块）
+// Blender 精模 v2：鼎堂-图书馆（退台叠板 / 通高玻璃中庭 / 悬浮挑檐；加载完成后替换旧程序化体块）
 // =========================================================================
 const loadLibraryModel = () => {
   const loader = new GLTFLoader();
@@ -218,12 +218,35 @@ const loadLibraryModel = () => {
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         mats.forEach((m) => {
           if (!m || !m.name) return;
-          if (m.name === 'LIB_GlassBlue' || m.name === 'LIB_GlassDeep' || m.name === 'LIB_GlassDoor') {
+          // 网页场景没有 HDRI 环境贴图，降一点金属度避免金属材质发黑
+          if (m.metalness > 0.12) m.metalness = 0.12;
+          if (m.name === 'LIB_GlassBlue') {
+            m.color.set('#5d87a6');
+            m.roughness = 0.22;
+            m.metalness = 0.12;
             m.emissive = new THREE.Color('#ffd28a');
-            m.emissiveIntensity = TIME_PRESETS[currentTime].emissive;
-            m.needsUpdate = true;
+            m.emissiveIntensity = TIME_PRESETS[currentTime].emissive * 0.35;
+            if (!buildings.nightMaterials.includes(m)) buildings.nightMaterials.push(m);
+          } else if (m.name === 'LIB_GlassDeep') {
+            m.color.set('#2b4352');
+            m.roughness = 0.25;
+            m.metalness = 0.10;
+            m.emissive = new THREE.Color('#ffd28a');
+            m.emissiveIntensity = TIME_PRESETS[currentTime].emissive * 0.5;
+            if (!buildings.nightMaterials.includes(m)) buildings.nightMaterials.push(m);
+          } else if (m.name === 'LIB_GlassDoor') {
+            m.color.set('#3c3022');
+            m.roughness = 0.28;
+            m.metalness = 0.08;
+            m.emissive = new THREE.Color('#ffd28a');
+            m.emissiveIntensity = TIME_PRESETS[currentTime].emissive * 0.45;
+            if (!buildings.nightMaterials.includes(m)) buildings.nightMaterials.push(m);
+          } else if (m.name === 'LIB_Sign') {
+            m.emissive = new THREE.Color('#fff4e2');
+            m.emissiveIntensity = 0.12 + TIME_PRESETS[currentTime].emissive * 0.35;
             if (!buildings.nightMaterials.includes(m)) buildings.nightMaterials.push(m);
           }
+          m.needsUpdate = true;
         });
       });
 
