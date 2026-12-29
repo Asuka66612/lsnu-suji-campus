@@ -2,6 +2,7 @@ import './styles.css';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { createIcons, User, Compass, Eye, Route, Clapperboard, Leaf, Tag, Map as MapIcon, X, Focus, ChevronLeft, ChevronRight, Pause, Play } from 'lucide';
 import {
   CATEGORY_META,
@@ -20,6 +21,7 @@ import { createPedestrians } from './scene/pedestrians.js';
 import { createCinematicCamera } from './scene/cinematic.js';
 import { setupMinimap } from './ui/minimap.js';
 import libraryModelUrl from './assets/library.glb?url';
+import campusV4ModelUrl from './assets/campus_v4.glb?url';
 
 const ICON_SET = { User, Compass, Eye, Route, Clapperboard, Leaf, Tag, Map: MapIcon, X, Focus, ChevronLeft, ChevronRight, Pause, Play };
 const refreshIcons = () => createIcons({ icons: ICON_SET, nameAttr: 'data-icon' });
@@ -31,11 +33,12 @@ refreshIcons();
 const canvas = document.getElementById('scene');
 const loadingOverlay = document.getElementById('loading');
 const loadingFill = document.getElementById('loading-fill');
-// The two hero 3D assets (library + scanned trees) stream in parallel after
-// the procedural scene is ready. Keep the splash until both settle so a slow
-// connection never flashes the old procedural library first; a safety timeout
-// still lets the interactive scene through if a CDN request stalls.
-let pendingAssets = 2;
+// The three hero 3D assets (library + scanned trees + v4 campus buildings)
+// stream in parallel after the procedural scene is ready. Keep the splash until
+// all settle so a slow connection never flashes the old procedural buildings
+// first; a safety timeout still lets the interactive scene through if a request
+// stalls.
+let pendingAssets = 3;
 let loadingSealed = false;
 const sealLoading = () => {
   if (loadingSealed) return;
@@ -45,12 +48,12 @@ const sealLoading = () => {
 };
 const assetSettled = () => {
   pendingAssets = Math.max(0, pendingAssets - 1);
-  loadingFill.style.width = `${78 + (2 - pendingAssets) * 11}%`;
+  loadingFill.style.width = `${78 + (3 - pendingAssets) * 7}%`;
   if (pendingAssets === 0) sealLoading();
 };
 window.setTimeout(() => {
   if (!loadingSealed) {
-    console.warn('写实资源下载较慢，先进入可交互校园；扫描树木与图书馆会在后台继续加载。');
+    console.warn('写实资源下载较慢，先进入可交互校园；扫描树木、图书馆与 v4 校园建筑会在后台继续加载。');
     sealLoading();
   }
 }, 180000);
@@ -219,7 +222,8 @@ const applyTimePreset = (key) => {
     wm.uniforms.uSunDir.value.set(...p.sunPos).normalize();
   });
   buildings.nightMaterials.forEach((m) => {
-    m.emissiveIntensity = p.emissive;
+    const scale = (m.userData && m.userData.emissiveScale) || 1;
+    m.emissiveIntensity = p.emissive * scale;
   });
   // Context skyline glows more softly than the on-campus hero buildings.
   context.nightMaterials.forEach((m) => {
@@ -296,6 +300,76 @@ const loadLibraryModel = () => {
   );
 };
 loadLibraryModel();
+
+// =========================================================================
+// Blender v4：按 2026 实拍 + 公开设计资料重建的其余校园建筑
+// （明理楼 A-E 飞檐塔楼群 / 立德楼 / 逸夫馆 / 韵升楼 / 行知楼 / 梅庄 /
+//   禾丰园 / 风华苑 1-8 幢 / 西大门 & 校名石）
+// =========================================================================
+const V4_LANDMARKS = [
+  'b1-mingli-a', 'b2-mingli-b', 'b3-mingli-c', 'b4-mingli-d', 'b5-mingli-e',
+  'b6-yunsheng', 'b7-xingzhi', 'b8-lide', 'b9-gym', 'b11-meizhuang', 'b12-hefeng',
+  'b13-fh1', 'b14-fh2', 'b15-fh3', 'b16-fh4', 'b17-fh5', 'b18-fh6', 'b19-fh7', 'b20-fh8',
+  'west-entrance',
+];
+const loadCampusV4 = () => {
+  const loader = new GLTFLoader();
+  const draco = new DRACOLoader();
+  draco.setDecoderPath(new URL('draco/', document.baseURI).href);
+  loader.setDRACOLoader(draco);
+  loader.load(
+    campusV4ModelUrl,
+    (gltf) => {
+      draco.dispose();
+      const model = gltf.scene;
+      model.name = 'CampusV4';
+      model.position.y = 0.08;
+      const seenMats = new Set();
+      model.traverse((o) => {
+        if (!o.isMesh) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        const glassy = mats.some((m) => m && /Glass/i.test(m.name || ''));
+        o.castShadow = !glassy;
+        o.receiveShadow = true;
+        mats.forEach((m) => {
+          if (!m || seenMats.has(m)) return;
+          seenMats.add(m);
+          if (!m.name) return;
+          // no HDRI environment in the web scene: keep metals from going black
+          if (m.metalness > 0.18) m.metalness = 0.18;
+          if (/Glass/i.test(m.name)) {
+            // v4 glass covers much larger areas than the old window strips, so
+            // scale its night glow back to keep the towers reading as facades.
+            const glassScale = /GlassPale/.test(m.name) ? 0.40 : 0.18;
+            m.userData.emissiveScale = glassScale;
+            m.emissive = new THREE.Color('#ffd18a');
+            m.emissiveIntensity = TIME_PRESETS[currentTime].emissive * glassScale;
+            if (!buildings.nightMaterials.includes(m)) buildings.nightMaterials.push(m);
+          } else if (m.name === 'C4_SignLight') {
+            m.emissive = new THREE.Color('#fff4e2');
+            m.emissiveIntensity = 0.08 + TIME_PRESETS[currentTime].emissive * 0.2;
+            if (!buildings.nightMaterials.includes(m)) buildings.nightMaterials.push(m);
+          }
+          m.needsUpdate = true;
+        });
+      });
+      buildings.buildingsGroup.add(model);
+      for (const id of V4_LANDMARKS) {
+        const legacy = buildings.proceduralByLandmark.get(id);
+        if (legacy) buildings.buildingsGroup.remove(legacy);
+      }
+      buildings.v4Model = model;
+      assetSettled();
+    },
+    undefined,
+    (err) => {
+      console.warn('v4 校园建筑模型加载失败，继续使用程序化旧楼：', err);
+      draco.dispose();
+      assetSettled();
+    }
+  );
+};
+loadCampusV4();
 
 // =========================================================================
 // Official 1-23 Building Drawer & Info Card
@@ -884,6 +958,8 @@ window.__CAMPUS__ = {
   getMode: () => mode,
   setMode,
   applyTimePreset,
+  selectLandmark,
+  buildings,
   trees: scannedTrees,
   context,
   cine: {
@@ -907,6 +983,7 @@ window.__CAMPUS__ = {
       objects,
       meshes,
       libraryLoaded: !!buildings.libraryModel,
+      campusV4Loaded: !!buildings.v4Model,
       trees: scannedTrees.getStats(),
       pedestrians: pedestrians.count,
       render: {

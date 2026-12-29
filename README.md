@@ -1,12 +1,69 @@
-# 乐山师范学院 · 苏稽校区 3D 写实校园漫游（v3）
+# 乐山师范学院 · 苏稽校区 3D 写实校园漫游（v4）
 
-基于 Three.js 的苏稽校区互动校园：在 v2 写实图书馆精模的基础上，v3 加入**真实扫描树木、具象化校园行人、远景校园/大学城建筑群和五镜头电影巡游**。
+基于 Three.js 的苏稽校区互动校园。v4 依据 16 张 2026 年 12 月校园实拍照片与公开设计资料，把图书馆之外的**教学、行政、文体、生活建筑和西大门全部重建为 Blender 精模**（Draco 约 0.88 MB），再叠加 v3 的扫描树木、行人、远景大学城和电影镜头。
 
 在线试玩：<https://asuka66612.github.io/lsnu-suji-campus/>
 
-![西入口广场 · 金秋](renders/campus_v3_plaza.png)
+![v4 中轴：西大门望向鼎堂图书馆，左立德楼 / 右逸夫馆](renders/campus_v4_axis.png)
 
-![鸟瞰全校 · 扫描树群、远景建筑与大学城天际线](renders/campus_v3_orbit.png)
+![v4 校园核心鸟瞰：明理楼飞檐塔楼群、立德楼、图书馆、逸夫馆与风华苑](renders/campus_v4_aerial.png)
+
+## v4 校园建筑实拍重建（本次升级）
+
+### 重建范围与依据
+
+- 依据用户提供的 16 张 2026-12 校园实拍（明理楼飞檐塔楼、立德楼白色门形立面、逸夫馆密肋格栅、西大门石塔与校名石、风华苑宿舍、禾丰园、室外球场等）。
+- 用公开资料校核了每栋楼的**层数、建筑高度与功能**（见下表）：乐山市校地共建产教融合基地建设项目《初步设计说明》（中建西南院，2024-11）、乐山市自然资源和规划局《建设工程规划许可证》、学校官方微信《乐师新生篇（十三）｜一文读懂双校区！》与学校官网搬迁/迎新报道。
+- 仍然不是测绘级 1:1 数据：平面位置沿用 v3 《校园总览图》，尺度依据实拍观感、层数与层高反推；**无实拍依据的楼栋细节（窗间分格等）为风格一致的合理补全**。
+
+| 楼栋 | 真实依据 | v4 模型形态 |
+| --- | --- | --- |
+| 明理楼 A/B/C/D（理工组团 1-1~1-4） | 5F 26.2 m / 7F 35.8 m / 10F 49.9 m / 9F 45.4 m；屋面完成面至幕墙顶点 37.5 / 47.1 / 61.5 / 56.7 m | 灰白石材框 + 深色竖向格栅 + 通高玻璃梯厅 + 白柱廊；**翘角飞檐深灰坡顶**、格栅灯笼冠、飞檐脊帽；C 栋正面竖排「明理楼」 |
+| 明理楼 E（综合分析测试中心 1-5） | 3F 21.3 m | 70 m 横长玻璃裙楼、浅色竖肋、屋顶光伏架；「明理楼E栋」标识 |
+| 立德楼（行政楼 1-8） | 4F 18.75 m | 36 m 宽白色门形立面：通高玻璃门洞 + 两侧各 4 道竖窗；深色格栅带 + 深挑檐；东/西面长玻璃带与白柱；右侧竖排「立德楼」 |
+| 逸夫馆（文体中心 1-9） | 4F 23.9 m，含会堂、篮球/排球/体操馆与游泳池 | 52 m 宽密肋白色竖向格栅、深色玻璃幕墙、底层柱廊、微起坡大深挑檐；「逸夫馆」 |
+| 韵升楼（音乐学院 1-6） | 4F 22.8 m | 4 层带形窗教学楼 + 屋顶砖红圆形大厅、同心钢环 + 放射梁 + 小飞檐亭 |
+| 行知楼（公共教学楼 1-7） | 5F 23.95 m | U 形 5 层院落、白柱 + 浅色横带 + 橙红细线、屋顶通透钢桁架 |
+| 梅庄（校史馆 1-11） | 3F 15.65 m | 青砖灰瓦院落：重檐坡顶主楼 + 木柱窗格 + 东西厢房 + 院墙门楼 |
+| 禾丰园（学生食堂） | 4 层，配电梯 | 每层退台的白色楼板 + 玻璃 + 细白竖肋，外加一跑室外大楼梯，屋顶上人平台 |
+| 风华苑 1—8 幢 | 2×15F、3×14F、1×13F、2×11F | 白色格栅立面、灰色竖向遮阳带、网格窗；深挑檐坡顶 + 屋顶机房小飞檐；每栋有楼名 |
+| 西入口 | 对称**双石塔**门楼 + 三开间门洞 + 校名石 | 双侧花岗岩时钟塔（校徽青铜圆盘 + 红褐竖带）、三开间石构门楼与钢栅门；门口校名石（红色「乐山师范学院」+ 英文） |
+
+渲染成品（全部 Blender 5.3 Cycles / OptiX GPU 自己渲染，1920×1080）：
+
+| 明理楼 · 飞檐塔楼群 | 西大门 · 双塔与校名石 |
+| --- | --- |
+| ![明理楼](renders/campus_v4_mingli.png) | ![西大门](renders/campus_v4_gate.png) |
+
+| 风华苑宿舍 | 韵升楼 / 行知楼 |
+| --- | --- |
+| ![风华苑](renders/campus_v4_dorm.png) | ![韵升楼](renders/campus_v4_yunsheng.png) |
+
+网页实机截图：`renders/campus_v4_web_default.png`（小人逛校）、`campus_v4_web_orbit.png`（鸟瞰）、`campus_v4_web_cine.png`（电影镜头）、`campus_v4_web_night.png`（夜景）。
+
+### 工程与验证
+
+- 网页资产：`src/assets/campus_v4.glb` — **0.88 MB**（Draco）、245,682 tris、164 个网格 / 19 种材质、20 个 landmarkId（`b1..b9, b11..b20, west-entrance`），与 `library.glb`、`trees_scanned.glb` 并行加载，三件都就绪才关加载页；失败时自动回退到旧程序化建筑。
+- 建模脚本：
+  - `tools/blender/campus_v4_build.py` — 材质、盒体/飞檐/环形累积器、文本与 GLB 导出入口
+  - `tools/blender/campus_v4_towers.py` — 明理楼 A-E、立德楼、逸夫馆、行知楼、韵升楼、梅庄、禾丰园、风华苑
+  - `tools/blender/campus_v4_gate.py` — 西大门双塔、三开间门楼、校名石
+  - `tools/blender/campus_v4_preview.py` — 导入 `library.glb` 搭景、HDRI + Cycles 渲染核对（6 个机位）
+  - 可编辑模型：`renders/campus_v4_model.blend`
+- 网页端：新 GLB 载入后按 `landmarkId` 移除 20 个旧程序化体块；网格带 `landmarkId` extras，可点击/标签/小地图照常工作。夜间玻璃与标识发光延续原氛围预设。
+- 同步更新：`campusData.js` 的简介、层高标注 `labelY`、碰撞盒 `COLLIDERS`、小地图 `MINIMAP_BUILDINGS`（按新平面尺寸/塔楼位置）。
+- 验证：`npm run build` 通过；GPU 浏览器（RTX 5060，ANGLE D3D11）多模式回归 0 异常，`campusV4Loaded=true`、`libraryLoaded=true`、88 株树、19 名行人；加载页在三个 GLB 就绪后才关闭。
+
+### 参考链接
+
+- [四川省教育厅《乐山师范学院，“上新”！》](https://m.163.com/dy/article/L6AS1ALO0514CK0I.html)
+- [乐山师范学院《一校两区并进 同心共向未来——学校苏稽校区搬迁工作正式启动》](http://www.lsnu.edu.cn/info/1038/13921.htm)
+- [乐山师范学院《聚焦启用节点 校领导带队赴苏稽校区调研》](http://www.lsnu.edu.cn/info/1038/13852.htm)
+- [乐山市校地共建产教融合基地建设项目 初步设计说明（中国建筑西南设计研究院，2024-11）](https://gpx.ccgp-sichuan.gov.cn/gpx-bid-file/ZF_JGBM_000008/zone/2024/12/15/project/gpx-template/8a69cac29641801b01964306aa536963.pdf?accessCode=53a0faee5c0a4484afabf61b035d99f2)
+- [乐山市自然资源和规划局 建设工程规划许可证（1-1~1-12 号楼栋数印证）](https://www.leshan.gov.cn/preview/resources/attachment/f1bb/f1bbafc9147640b1bcd41e4c60383c6f.pdf)
+- 《乐师新生篇（十三）｜一文读懂双校区！》 (2026-08-31) 与学校官方微信「拼豆版乐师校园」（2026-10-18）
+
+> 备注：公开资料只用于核对建筑功能、层数与体量；模型几何全部为本项目代码生成、Blender 渲染，未使用任何第三方建筑模型。
 
 ## v3 真实感升级
 
@@ -106,7 +163,7 @@ npm run preview   # 预览构建产物
 - `src/main.js` — 渲染循环、模式、输入、相机、导览与标签避让
 - `src/data/campusData.js` — 23 处楼宇 / 出入口、导览站点、碰撞体、校车环线
 - `src/scene/environment.js` — 地形、水系、道路、广场、围墙
-- `src/scene/buildings.js` — 主校区 23 组建筑与球场
+- `src/scene/buildings.js` — 旧版程序化建筑与球场（v4 GLB 载入后按 landmarkId 替换其中 20 处）
 - `src/scene/contextBuildings.js` — v3 远景教学/住宅/大学城天际线（合并绘制）
 - `src/scene/trees.js` — v3 扫描树木实例化、金秋/盛夏叶色
 - `src/scene/pedestrians.js` — v3 关节化行人、行走路线与交谈组
@@ -117,6 +174,10 @@ npm run preview   # 预览构建产物
 - `src/ui/minimap.js` — 小地图
 - `src/assets/library.glb` — Blender 重建的「鼎堂-图书馆」v2 精模
 - `src/assets/trees_scanned.glb` — v3 扫描树 LOD 包（Draco + WebP）
+- `src/assets/campus_v4.glb` — v4 实拍重建的其余校园建筑（Draco，0.88 MB，245,682 tris）
+- `tools/blender/campus_v4_*.py` — v4 建模 / 渲染脚本
+- `renders/campus_v4_*.png` — v4 Blender 渲染成品
+- `renders/campus_v4_model.blend` — 可编辑的 v4 校园模型工程
 - `public/draco/` — Three.js Draco 解码器
 - `tools/blender/library_v2_build.py` / `library_v2_studio.py` — 图书馆 v2 建模/渲染
 - `tools/blender/build_scanned_trees.py` — 扫描树减面、LOD、GLB 导出、预览渲染

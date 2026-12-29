@@ -556,5 +556,13 @@ export function buildCampusBuildings(scene) {
   group.add(stadium);
 
   scene.add(group);
-  return { buildingsGroup: group, nightMaterials, proceduralLibrary: lib };
+  // Map top-level procedural groups by landmarkId so the v4 GLB can replace
+  // individual buildings without touching the rest of the campus.
+  const proceduralByLandmark = new Map();
+  group.children.forEach((child) => {
+    let id = child.userData.landmarkId;
+    if (!id) child.traverse((c) => { if (!id && c.userData && c.userData.landmarkId) id = c.userData.landmarkId; });
+    if (id) proceduralByLandmark.set(id, child);
+  });
+  return { buildingsGroup: group, nightMaterials, proceduralLibrary: lib, proceduralByLandmark };
 }
